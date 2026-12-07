@@ -86,7 +86,10 @@ A new plugin starts from [plugins/plugin_example.js](plugins/plugin_example.js).
 
 The [release workflow](.github/workflows/release.yml) checks the code, publishes a GitHub Release with the extension and the userscript, and publishes the settings page of the userscript to GitHub Pages.
 
-One-time setup of the repository: **Settings → Pages → Source: GitHub Actions**.
+One-time setup of the repository (already done here, needed again in a copy):
+
+1. **Settings → Pages → Source: GitHub Actions**.
+2. **Settings → Environments → github-pages → Deployment branches and tags**: add the tag rule `v*`. Without it the settings page is not published from a release tag.
 
 In a fork under another name nothing has to be edited: on GitHub Actions the links inside the userscript (updates, settings page, issues) are taken from the repository where the build runs. For a local build, set `repository` in `package.json`. To host the settings page elsewhere, set the environment variable `NOVA_SETTINGS_PAGE` to its address, ending with `/`.
 
