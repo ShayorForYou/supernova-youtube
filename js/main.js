@@ -101,15 +101,24 @@
       };
 
       // capture promise exception
+      let asyncErrorReported;
       window.addEventListener('unhandledrejection', err => {
          const stack = err.reason?.stack?.toString();
          if (!stack?.includes(app.script_origin)) return; // not own error
 
          console.error('[PLUGIN ERROR]\n', err.reason, '\nPlease report the bug:', app.issues_url);
 
+         // the dialog blocks the page: ask once per page load, the rest is in the console
+         if (asyncErrorReported) return;
+         asyncErrorReported = true;
+
          window._pluginsCaptureException({
             'trace_name': 'unhandledRejection',
             'err_stack': stack,
+            // what failed and where: the user sees it without opening the console
+            'confirm_msg': `Failure when async-call of one "${app.app_name}" plugin (extension ${app.app_ver}).\n\n`
+               + stack.split('\n').slice(0, 4).map(line => line.trim().replace(app.script_origin, '')).join('\n')
+               + '\n\nOpen tab to report the bug?',
          });
       });
    }

@@ -82,10 +82,19 @@ const NOVA = {
          return;
       }
       if (typeof this.policy === 'undefined') {
-         this.policy = (typeof trustedTypes !== 'undefined')
-            // Sanitize or validate the HTML here before returning it
-            ? trustedTypes.createPolicy('nova-policy', { createHTML: html => html, })
-            : null;
+         this.policy = null;
+         if (typeof trustedTypes !== 'undefined') {
+            // The name may be taken: the extension and the userscript (or another script) on the same page
+            for (const name of ['nova-policy', 'supernova-policy', 'supernova-policy-' + Date.now()]) {
+               try {
+                  // Sanitize or validate the HTML here before returning it
+                  this.policy = trustedTypes.createPolicy(name, { createHTML: html => html, });
+                  break;
+               } catch (err) {
+                  console.debug('trustedTypes policy', name, err.message);
+               }
+            }
+         }
       }
       return this.policy ? this.policy.createHTML(html) : html;
    },
@@ -149,7 +158,8 @@ const NOVA = {
          }
 
          // const startTime = Date.now();
-         let waiting = document.hidden || !container.contains(document.activeElement);
+         // before the page body exists there is no active element: that is not a reason to wait
+         let waiting = document.hidden || (document.activeElement ? !container.contains(document.activeElement) : false);
          let destroyTimeout;
 
          const observerFactory = new MutationObserver(queryElement);
@@ -371,7 +381,7 @@ const NOVA = {
       const container = document.body || document;
 
       // const startTime = Date.now();
-      let waiting = document.hidden || !container.contains(document.activeElement);
+      let waiting = document.hidden || (document.activeElement ? !container.contains(document.activeElement) : false);
 
       const observerFactory = new MutationObserver(queryElement);
 
@@ -2338,7 +2348,8 @@ const NOVA = {
          document.body.querySelector('#video-owner a[href]')?.href.split('/')[4],
          document.body.querySelector('a.ytp-ce-channel-title[href]')?.href.split('/')[4],
          // watch page
-         movie_player.getPlayerResponse()?.videoDetails?.channelId, // exclude embed page
+         // the player may be absent (channel page without a trailer): the global "movie_player" is not defined then
+         document.getElementById('movie_player')?.getPlayerResponse?.()?.videoDetails?.channelId, // exclude embed page
          // document.body.querySelector('#owner #channel-name a[href]')?.href.split('/')[4], // outdated
          // ALL BELOW - not updated after page transition!
          // || window.ytplayer?.config?.args.ucid

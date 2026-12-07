@@ -18,7 +18,8 @@ const DIST = path.join(ROOT, 'dist');
 // the address written in html/options.html
 const DEFAULT_HOMEPAGE = 'https://github.com/ShayorForYou/supernova-youtube';
 
-const read = file => readFile(path.join(ROOT, file), 'utf8');
+// a checkout on Windows may have CRLF (git "core.autocrlf"): the build works with LF
+const read = async file => (await readFile(path.join(ROOT, file), 'utf8')).replaceAll('\r\n', '\n');
 const readJSON = async file => JSON.parse(await read(file));
 
 /** List of plugins from js/plugins.js. The only place where it is defined. */

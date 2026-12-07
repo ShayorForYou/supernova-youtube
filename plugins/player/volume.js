@@ -401,7 +401,7 @@ window.nova_plugins.push({
             .then(menu => {
                const
                   btn = document.createElement('span'),
-                  title = 'Nova Settings',
+                  title = 'Supernova Settings',
                   SETTING_BTN_ID = 'nova_settings_button';
 
                // const shadowRoot = btn.attachShadow({ mode: 'open' });

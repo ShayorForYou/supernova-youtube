@@ -175,7 +175,7 @@ window.nova_plugins.push({
          .then(el => {
             if (user_settings.video_unblock_region_domain
                && el.querySelector('yt-player-error-message-renderer #button.yt-player-error-message-renderer button')
-               && confirm('Nova [video-unblock-region]\nThe video is not available in your region, open a in mirror?')
+               && confirm('Supernova [video-unblock-region]\nThe video is not available in your region, open a in mirror?')
             ) {
                redirect();
             }

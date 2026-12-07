@@ -156,7 +156,7 @@ window.nova_plugins.push({
                   if (currentIdx === lastAvailableIdx) {
                      // ex: https://www.youtube.com/watch?v=-whp15J2n_M&list=FLsWT--HCC3qCRRPDqDCCGKA
                      manager.canAutoAdvance_ = false;
-                     alert('Nova [playlist-toggle-autoplay]:\nPlaylist has hide video. Playlist autoplay disabled');
+                     alert('Supernova [playlist-toggle-autoplay]:\nPlaylist has hide video. Playlist autoplay disabled');
                      autoplayCheckbox.checked = false;
                   }
 

@@ -6,7 +6,8 @@ import vm from 'node:vm';
 import { ROOT, buildManifest, getPluginList, mainWorldScripts } from '../../scripts/build.mjs';
 
 const
-   readText = file => readFile(path.join(ROOT, file), 'utf8'),
+   // a checkout on Windows may have CRLF
+   readText = async file => (await readFile(path.join(ROOT, file), 'utf8')).replaceAll('\r\n', '\n'),
    readJson = async file => JSON.parse(await readText(file)),
    plugins = await getPluginList(),
    manifest = await readJson('manifest.json'),

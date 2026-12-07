@@ -161,7 +161,7 @@ window.nova_plugins.push({
             // btn <span>
             labelBtn.id = SELECTOR_BTN_LABEL_ID;
             // labelBtn.title = 'Nova video download';
-            labelBtn.setAttribute('tooltip', 'Nova video download');
+            labelBtn.setAttribute('tooltip', 'Supernova video download');
             // labelBtn.textContent = '🡇'; // '🖫'
             // // labelBtn.innerHTML =  NOVA.createSafeHTML(
             // //    `<svg viewBox="0 0 120 120" width="100%" height="100%" style="scale:.6;">

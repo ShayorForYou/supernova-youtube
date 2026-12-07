@@ -51,7 +51,7 @@ window.nova_plugins.push({
       // alt4 - https://greasyfork.org/en/scripts/472053-video-popout-and-no-scroll-on-click-timestamps
       // alt5 - https://greasyfork.org/en/scripts/484817-youtube-video-auto-pop-out
 
-      if (!('IntersectionObserver' in window)) return alert('Nova\n\nPin player Error!\nIntersectionObserver not supported.');
+      if (!('IntersectionObserver' in window)) return alert('Supernova\n\nPin player Error!\nIntersectionObserver not supported.');
 
       const
          CLASS_VALUE = 'nova-player-pin',

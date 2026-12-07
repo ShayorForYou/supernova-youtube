@@ -87,7 +87,7 @@ window.nova_plugins.push({
                const btn = document.createElement('span');
                btn.className = BTN_CLASS_NAME;
                btn.setAttribute('data-open-modal', MODAL_NAME_SELECTOR_ID);
-               btn.title = 'Nova comments';
+               btn.title = 'Supernova comments';
                // btn.textContent = '►';
                // btn.innerHTML = NOVA.createSafeHTML(
                //    `<svg width="100%" height="100%" viewBox="0 0 121.86 122.88">

@@ -1,6 +1,8 @@
 console.debug('init optionsBilder-extension.js');
 
 // load all plugins to build the form. They register in "window.nova_plugins"
+// Created here: a plugin may be executed before "js/optionsBilder.js" (when the files are cached)
+window.nova_plugins = [];
 Plugins.list.forEach(plugin => {
    const script = document.createElement('script');
    script.src = browser.runtime.getURL('/plugins/' + plugin);

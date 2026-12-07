@@ -211,74 +211,63 @@ function actualizeStorageVer() {
 }
 
 function insertSettingButton() {
-   NOVA.waitSelector('#masthead #end')
-      .then(menu => {
-         const
-            btn = document.createElement('a'),
-            title = 'Nova Settings',
-            SETTING_BTN_ID = 'nova_settings_button';
+   const
+      MENU_SELECTOR = '#masthead #end',
+      SETTING_BTN_ID = 'nova_settings_button',
+      title = 'Supernova Settings',
+      btn = document.createElement('a');
 
-         btn.id = SETTING_BTN_ID;
-         btn.href = configPage;
-         btn.target = '_blank';
-         // fix - This document requires 'TrustedHTML' assignment.
-         btn.innerHTML = NOVA.createSafeHTML(
-            `<yt-icon-button class="style-scope ytd-button-renderer style-default size-default">
-               <svg viewBox="-4 0 20 16">
-                  <radialGradient id="nova-gradient" gradientUnits="userSpaceOnUse" cx="6" cy="22" r="18.5">
-                     <stop class="nova-gradient-start" offset="0"/>
-                     <stop class="nova-gradient-stop" offset="1"/>
-                  </radialGradient>
-                  <g fill="deepskyblue">
-                     <polygon points="0,16 14,8 0,0"/>
-                  </g>
-               </svg>
-            </yt-icon-button>`);
-         Object.assign(btn.style, {
-            'font-size': '24px',
-            color: 'deepskyblue',
-            'text-decoration': 'none',
-            padding: '0 10px',
-         });
-         // insert tooltip (yt-api)
-         btn.title = title;
-         const tooltip = document.createElement('tp-yt-paper-tooltip');
-         tooltip.classList.add('style-scope', 'ytd-topbar-menu-button-renderer');
-         tooltip.textContent = title;
-         btn.append(tooltip);
+   btn.id = SETTING_BTN_ID;
+   btn.href = configPage;
+   btn.target = '_blank';
+   // fix - This document requires 'TrustedHTML' assignment.
+   btn.innerHTML = NOVA.createSafeHTML(
+      `<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
+         <path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11.2-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z" transform="translate(-2 0)"/>
+      </svg>`);
+   Object.assign(btn.style, {
+      display: 'flex',
+      'align-items': 'center',
+      'flex-shrink': 0,
+      'text-decoration': 'none',
+      padding: '0 10px',
+   });
+   btn.title = title;
+   btn.setAttribute('aria-label', title);
 
-         NOVA.css.push(
-            `#${SETTING_BTN_ID} {
-               position: relative;
-               opacity: .3;
-               transition: opacity 300ms ease-out;
-            }
+   NOVA.css.push(
+      // the color is set here: the variables of YouTube are not defined for a foreign element in every layout
+      `#${SETTING_BTN_ID} {
+         color: #0f0f0f;
+         opacity: .7;
+         transition: opacity 150ms ease-out;
+      }
 
-            #${SETTING_BTN_ID}:hover {
-               opacity: 1;
-            }
+      html[dark] #${SETTING_BTN_ID} {
+         color: #f1f1f1;
+      }
 
-            #${SETTING_BTN_ID} path,
-            #${SETTING_BTN_ID} polygon {
-               fill: url(#nova-gradient);
-            }
+      #${SETTING_BTN_ID}:hover {
+         opacity: 1;
+      }`);
 
-            #${SETTING_BTN_ID} .nova-gradient-start,
-            #${SETTING_BTN_ID} .nova-gradient-stop {
-               transition: 600ms;
-               stop-color: #7a7cbd;
-            }
+   // YouTube redraws the top bar (for a signed-in user: after the account buttons are loaded) and removes foreign elements.
+   // The button is put back each time it is gone
+   const place = () => {
+      if (btn.isConnected) return;
+      const menus = [...document.body.querySelectorAll(MENU_SELECTOR)];
+      // there may be a hidden copy of the bar
+      (menus.find(el => el.getClientRects().length) || menus[0])?.prepend(btn);
+   };
 
-            #${SETTING_BTN_ID}:hover .nova-gradient-start {
-               stop-color: #0ff;
-            }
-
-            #${SETTING_BTN_ID}:hover .nova-gradient-stop {
-               stop-color: #0095ff;
-            }`);
-
-         menu.prepend(btn);
-      });
+   // the script starts before the page body exists
+   const watch = () => {
+      place();
+      new MutationObserver(place).observe(document.body, { childList: true, subtree: true });
+      document.addEventListener('yt-navigate-finish', place);
+   };
+   if (document.body) watch();
+   else document.addEventListener('DOMContentLoaded', watch, { once: true });
 }
 
 // used in "Plugins.run"
@@ -297,16 +286,31 @@ function _pluginsCaptureException({ trace_name, err_stack, confirm_msg, app_ver 
    }
 }
 
+// Address of this script in a stack trace ("...userscript.html?name=...&id=...", depends on the script manager).
+// Errors of the page and of other userscripts are not ours.
+const ownSource = (() => {
+   const frame = (new Error().stack || '').split('\n').find(line => /:\d+:\d+\)?\s*$/.test(line));
+   return frame?.trim().replace(/^at\s+/, '').replace(/^.*?\(/, '').replace(/^.*@/, '').replace(/:\d+:\d+\)?$/, '') || null;
+})();
+
+let asyncErrorReported;
 user_settings.report_issues && window.addEventListener('unhandledrejection', err => {
    const stack = (err.reason?.stack || err.stack)?.toString();
 
-   if (stack?.includes('Nova') && !stack.includes('movie_player is not defined')) {
+   if (ownSource && stack?.includes(ownSource) && !stack.includes('movie_player is not defined')) {
       console.error('[ERROR PROMISE]\n', err.reason, '\nPlease report the bug:', BUILD_INFO.issuesUrl);
+
+      // the dialog blocks the page: ask once per page load, the rest is in the console
+      if (asyncErrorReported) return;
+      asyncErrorReported = true;
 
       _pluginsCaptureException({
          'trace_name': 'unhandledRejection',
          'err_stack': stack,
-         'confirm_msg': `Failure when async-call of one "${GM_info.script.name}" plugin.\nDetails in the console\n\nOpen tab to report the bug?`,
+         // what failed and where: the user sees it without opening the console
+         'confirm_msg': `Failure when async-call of one "${GM_info.script.name}" plugin (userscript ${GM_info.script.version}).\n\n`
+            + stack.split('\n').slice(0, 4).map(line => line.trim().slice(0, 200)).join('\n')
+            + '\n\nOpen tab to report the bug?',
       });
    }
 });

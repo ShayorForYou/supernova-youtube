@@ -181,9 +181,9 @@ window.nova_plugins.push({
                   // //    </svg>Nova block channel`);
                   // fix - This document requires 'TrustedHTML' assignment.
                   const boldText = document.createElement('strong');
-                  boldText.textContent = 'Nova block channel';
+                  boldText.textContent = 'Supernova block channel';
                   btn.append(boldText);
-                  btn.title = 'Nova block channel';
+                  btn.title = 'Supernova block channel';
 
                   btn.addEventListener('click', () => {
                      // console.debug('search_filter_channels_blocklist', user_settings.search_filter_channels_blocklist);

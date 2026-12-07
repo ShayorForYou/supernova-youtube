@@ -30,7 +30,13 @@ window.nova_plugins.push({
 
       NOVA.waitSelector('#masthead a#logo', { destroy_after_page_leaving: true })
          .then(async a => {
-            if (link = new URL(user_settings.page_logo_url_mode)?.href) {
+            // the option may be empty or not a URL
+            try {
+               link = new URL(user_settings.page_logo_url_mode).href;
+            } catch {
+               return console.warn('page-logo: invalid URL:', user_settings.page_logo_url_mode);
+            }
+            if (link) {
                a.href = link;
 
                await NOVA.waitUntil(() => a.data?.commandMetadata?.webCommandMetadata?.url, 1500); // 1.5sec

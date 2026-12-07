@@ -4,7 +4,7 @@ console.debug('init optionsBilder.js');
 // alt2 - https://github.com/timtnleeProject/skeletons
 // alt3 - https://github.com/efemkay/obsidian-modular-css-layout
 
-window.nova_plugins = [];
+window.nova_plugins ||= []; // the extension creates it before (see js/optionsBilder-extension.js)
 
 const Opt = {
    // DEBUG: true,
@@ -469,6 +469,17 @@ const Opt = {
 
       container.addEventListener('change', evt => {
          if (evt.target.matches('li.item > .opt > input')) updateCounts();
+      });
+
+      // the whole row of a plugin (or of a setting with a switch) toggles it, not only the switch
+      document.addEventListener('click', evt => {
+         // controls work by themselves ("label" toggles its switch). The options of a plugin are not the row
+         if (evt.target.closest('a, button, input, select, textarea, label, .info > b, li.item > ul')) return;
+         if (String(getSelection())) return; // the text is being selected
+
+         const row = evt.target.closest('li.item, div.between');
+         const input = row?.querySelector(':scope > .opt > input[type=checkbox], :scope > input[type=checkbox]');
+         if (input && !input.disabled) input.click();
       });
 
       searchInput.addEventListener('input', applyFilter);
