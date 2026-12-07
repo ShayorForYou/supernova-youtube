@@ -1,0 +1,28 @@
+// Content script in the ISOLATED world.
+// The plugins run in the page (MAIN world, see js/main.js) and have no access to the extension API.
+// This script gives them the user settings.
+(() => {
+   const
+      EVENT_REQUEST = 'nova-settings-request',
+      EVENT_RESPONSE = 'nova-settings-response',
+      manifest = browser.runtime.getManifest();
+
+   let payload;
+
+   // objects in "detail" do not pass between worlds in all browsers. Use string
+   const send = () => document.dispatchEvent(new CustomEvent(EVENT_RESPONSE, { detail: payload }));
+
+   // the page script started after the settings were loaded
+   document.addEventListener(EVENT_REQUEST, () => payload && send());
+
+   Storage.getParams(settings => {
+      payload = JSON.stringify({
+         'user_settings': settings,
+         'app_name': manifest.name,
+         'app_ver': manifest.version,
+         'issues_url': manifest.homepage_url + '/issues/new',
+         'script_origin': browser.runtime.getURL(''), // to detect own errors by stack trace
+      });
+      send();
+   }, storageMethod);
+})();

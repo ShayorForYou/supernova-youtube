@@ -1,0 +1,107 @@
+name: Release
+
+# Push a tag "v<version from package.json>" to publish:
+#   - a GitHub Release with the extension (zip) and the userscript
+#   - the settings page of the userscript on GitHub Pages
+# Run manually to publish the settings page only.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Version
+        id: version
+        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: The tag matches the version of package.json
+        if: github.ref_type == 'tag'
+        env:
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if [ "$TAG" != "v$VERSION" ]; then
+            echo "::error::tag $TAG, but package.json has version $VERSION"
+            exit 1
+          fi
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - run: git diff --exit-code -- manifest.json
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+
+      - name: Collect the files of the release
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          mkdir release
+          cp "dist/supernova-youtube-v$VERSION.zip" release/
+          # the same file under a name without version: for the link ".../releases/latest/download/supernova-youtube.zip"
+          cp "dist/supernova-youtube-v$VERSION.zip" release/supernova-youtube.zip
+          cp dist/supernova.user.js dist/supernova.meta.js release/
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: release
+          path: release/
+          if-no-files-found: error
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist/pages/
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: release
+          path: release
+
+      - name: Publish the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: gh release create "$TAG" release/* --title "$TAG" --generate-notes --verify-tag
+
+  pages:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Publish the settings page of the userscript
+        id: deploy
+        uses: actions/deploy-pages@v4

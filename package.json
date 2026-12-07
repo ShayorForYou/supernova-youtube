@@ -1,0 +1,31 @@
+{
+  "name": "supernova-youtube",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Supernova for YouTube: 90+ optional tweaks for the player, thumbnails, comments and more. Chrome extension and userscript. Continuation of Nova YouTube.",
+  "license": "Apache-2.0",
+  "repository": "github:ShayorForYou/supernova-youtube",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "sync": "node scripts/build.mjs --sync-only",
+    "lint": "eslint .",
+    "test": "node --test \"tests/unit/*.test.mjs\"",
+    "test:e2e": "node --test --test-concurrency=1 \"tests/e2e/*.test.mjs\"",
+    "test:live": "node tests/live/smoke.mjs",
+    "check": "npm run lint && npm run build && npm test && npm run test:e2e"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "fflate": "^0.8.4",
+    "globals": "^17.15.0",
+    "playwright": "^1.65.2"
+  },
+  "author": "ShayorForYou",
+  "homepage": "https://github.com/ShayorForYou/supernova-youtube#readme",
+  "bugs": "https://github.com/ShayorForYou/supernova-youtube/issues"
+}

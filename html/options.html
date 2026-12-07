@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+   <meta charset="UTF-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1">
+   <title>Supernova for YouTube - Settings</title>
+   <link rel="icon" type="image/x-icon" href="/icons/favicon.ico">
+
+   <link rel="stylesheet" href="/css/libs/normalize.min.css">
+   <link rel="stylesheet" href="/css/libs/tooltip/tooltip.min.css" />
+   <link rel="stylesheet" href="/css/libs/tooltip/tooltip-animation.min.css" />
+   <link rel="stylesheet" href="/css/options.css" />
+
+   <!-- libs -->
+   <script src="/js/libs/browser-support.js"></script>
+   <script src="/js/libs/localization.js"></script>
+   <script src="/js/libs/storage.js"></script>
+   <script src="/js/libs/settings-migration.js"></script>
+   <script src="/js/libs/options.js"></script>
+
+   <!-- scripts -->
+   <script src="/js/plugins.js"></script>
+   <script src="/js/optionsBilder-extension.js"></script>
+   <script src="/js/optionsBilder.js"></script>
+</head>
+
+<body class="preload">
+
+   <div class="loader"></div>
+
+   <div class="wrapper">
+
+      <div class="tabbed">
+         <a class="brand" id="link_home" href="https://github.com/ShayorForYou/supernova-youtube" target="_blank">
+            <img src="/icons/128.png" alt="">
+            <span><b>Supernova</b><small>for YouTube</small></span>
+         </a>
+
+         <input type="radio" name="tabs" id="tab-map" checked>
+         <label for="tab-map">__MSG_tab_map__</label>
+
+         <input type="radio" name="tabs" id="tab-plugins">
+         <label for="tab-plugins" id="show_all_plugins" tooltip="__MSG_tab_plugins_tooltip__"
+            flow="down">__MSG_tab_plugins__</label>
+
+         <input type="radio" name="tabs" id="tab-other">
+         <label for="tab-other">__MSG_tab_other__</label>
+
+         <form enctype="multipart/form-data" class="tabs-content">
+
+            <!-- map -->
+            <div class="appearance_container">
+               <p class="note">Pick a part of the page to see its plugins.</p>
+               <div class="appearance">
+                  <div class="header" id="header">
+                     <span>__MSG_opt_appearance_header__</span>
+                  </div>
+                  <div class="player" id="player">
+                     <span>__MSG_opt_appearance_player__</span>
+                  </div>
+                  <div class="player-control" id="player-control">
+                     <span>__MSG_opt_appearance_player_control__</span>
+                  </div>
+                  <div class="playlist" id="playlist">
+                     <span>__MSG_opt_appearance_playlist__</span>
+                  </div>
+                  <div class="sidebar" id="sidebar">
+                     <span>__MSG_opt_appearance_sidebar__</span>
+                  </div>
+                  <div class="details" id="details">
+                     <span>__MSG_opt_appearance_details__</span>
+                  </div>
+                  <div class="details-buttons" id="details-buttons">
+                     <span>__MSG_opt_appearance_details_buttons__</span>
+                  </div>
+                  <div class="comments" id="comments">
+                     <span>__MSG_opt_appearance_comments__</span>
+                  </div>
+                  <div class="other" id="other">
+                     <span>__MSG_opt_appearance_other__</span>
+                  </div>
+                  <div class="thumbs" id="thumbs">
+                     <span>__MSG_opt_appearance_thumbs__</span>
+                  </div>
+               </div>
+            </div>
+
+            <!-- plugins -->
+            <div>
+               <div class="between toolbar">
+                  <div class="search_box">
+                     <input type="search" title="filter item" placeholder="__MSG_plugins_search_placeholder__" />
+                     <span id="search_clear" title="__MSG_btn_plugins_search_clear_tooltip__" flow="left">✕</span>
+                  </div>
+                  <button type="submit" tooltip="__MSG_opt_btn_save_settings_tooltip__"
+                     flow="left">__MSG_opt_btn_save_settings__</button>
+               </div>
+
+               <div id="plugins">
+                  <ul id="player" class="active"></ul>
+                  <ul id="player-control" class="active"></ul>
+                  <ul id="thumbs" class="active"></ul>
+                  <ul id="other" class="active"></ul>
+                  <ul id="details" class="active"></ul>
+                  <ul id="details-buttons" class="active"></ul>
+                  <ul id="comments" class="active"></ul>
+                  <ul id="playlist" class="active"></ul>
+                  <ul id="sidebar" class="active"></ul>
+                  <ul id="header" class="active"></ul>
+               </div>
+            </div>
+
+            <!-- other -->
+            <div>
+            <div class="about">
+
+               <section class="card">
+                  <h2>__MSG_opt_btn_api_key_input__</h2>
+                  <p class="note">Some plugins read data from the YouTube Data API. They are marked with ⚠️ and need your own key.</p>
+                  <div class="between">
+                     <input type="text" name="user-api-key" id="user-api-key" pattern="^(AIzaSy)[\d\w\-]+"
+                        placeholder="AIzaSy...">
+                     <button type="submit" tooltip="" flow="left">__MSG_opt_btn_save_settings__</button>
+                  </div>
+                  <a href="https://developers.google.com/youtube/v3/getting-started#before-you-start"
+                     target="_blank" rel="noopener">__MSG_opt_api_key_generate__</a>
+               </section>
+
+               <section class="card">
+                  <h2>Settings</h2>
+
+                  <fieldset>
+                     <legend>__MSG_opt_legend_settings_transfer__</legend>
+                     <button type="button" id="settings_import">__MSG_opt_btn_import_settings__</button>
+                     <button type="button" id="settings_export">__MSG_opt_btn_export_settings__</button>
+                     <button type="button" id="settings_reset">__MSG_opt_btn_reset_settings__</button>
+                  </fieldset>
+
+                  <hr />
+
+                  <div class="between">
+                     <label for="exclude_iframe"
+                        tooltip="__MSG_opt_exclude_iframe_tooltip__">__MSG_opt_exclude_iframe__</label>
+                     <input type="checkbox" name="exclude_iframe" id="exclude_iframe" />
+                  </div>
+
+                  <div class="between">
+                     <label for="report_issues"
+                        tooltip="__MSG_opt_report_issues_tooltip__">__MSG_opt_report_issues__</label>
+                     <input type="checkbox" name="report_issues" id="report_issues" />
+                  </div>
+
+                  <div class="between">
+                     <label for="lang_code" tooltip="__MSG_lang_code_tooltip__">__MSG_lang_code__</label>
+                  <select name="lang_code" id="lang_code">
+                     <option value="en">English</option>
+                     <!-- <option value="zh">繁體中文</option> -->
+                     <!-- <option value="ja">日本語</option> -->
+                     <!-- <option value="ko">자막</option> -->
+                     <!-- <option value="vi">Tiếng Việt</option> -->
+                     <!-- <option value="id">Indonesia</option> -->
+                     <!-- <option value="fr">Français</option> -->
+                     <!-- <option value="de">Deutsch</option> -->
+                     <!-- <option value="it">Italiano</option> -->
+                     <!-- <option value="es">Español</option> -->
+                     <!-- <option value="pt">Português</option> -->
+                     <!-- <option value="tr">Türkçe</option> -->
+                     <option value="pl">Polski</option>
+                     <!-- <option value="ua">Українська</option> -->
+                  </select>
+                  </div>
+               </section>
+
+               <section class="card">
+                  <h2>About</h2>
+                  <p class="note">Supernova for YouTube is a continuation of Nova YouTube by raingart: the same
+                     plugins, repaired for current Chrome and YouTube. Apache-2.0.</p>
+
+                  <div class="links">
+                     <a href="https://github.com/ShayorForYou/supernova-youtube" id="link_repo" target="_blank"
+                        tooltip="__MSG_github_page_tooltip__" flow="right">__MSG_github_page__</a>
+                     <a href="https://github.com/ShayorForYou/supernova-youtube/issues/new" target="_blank"
+                        tooltip="__MSG_github_page_issues_tooltip__" flow="right">__MSG_github_page_issues__</a>
+                  </div>
+
+                  <hr />
+
+                  <div class="credits">
+                     <span>Maintained by ShayorForYou</span>
+                     <span>Translations: Polski - J4CKED, Українська - bmkuma</span>
+                  </div>
+               </section>
+
+            </div>
+            </div>
+
+         </form>
+
+      </div>
+
+   </div>
+
+</body>
+
+</html>
