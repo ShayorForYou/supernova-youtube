@@ -8,6 +8,7 @@ window.nova_plugins.push({
    id: 'player-float-progress-bar',
    // title: 'Sticky progress bar',
    title: 'Float player progress bar',
+   desc: "Keeps a thin progress bar visible on the video while the controls are hidden",
    // 'title:zh': '浮动播放器进度条',
    // 'title:ja': 'フロートプレーヤーのプログレスバー',
    // 'title:ko': '플로팅 플레이어 진행률 표시줄',

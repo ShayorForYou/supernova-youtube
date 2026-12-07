@@ -48,6 +48,84 @@ test('the saved choice is shown again after reopening', async () => {
    await page.close();
 });
 
+test('the settings page explains every plugin and is usable without a mouse', async () => {
+   const page = await browser.context.newPage();
+   const log = watchPage(page);
+   await page.goto(browser.optionsUrl);
+   await page.waitForSelector('body:not(.preload)');
+
+   const audit = await page.evaluate(() => {
+      const ids = [...document.querySelectorAll('[id]')].map(el => el.id);
+      return {
+         withoutDescription: [...document.querySelectorAll('#plugins li.item')]
+            .filter(item => !item.querySelector(':scope > .info > .desc')?.textContent.trim())
+            .map(item => item.querySelector('input').id),
+         duplicateIds: ids.filter((id, idx) => ids.indexOf(id) !== idx),
+         withoutLabel: [...document.querySelectorAll('form :is(input, select, textarea)')]
+            .filter(el => !el.labels?.length && !el.getAttribute('aria-label'))
+            .map(el => el.id || el.name),
+         brokenDescribedBy: [...document.querySelectorAll('[aria-describedby]')]
+            .filter(el => !document.getElementById(el.getAttribute('aria-describedby')))
+            .map(el => el.id),
+         switches: document.querySelectorAll('#plugins li.item > .opt > input[role=switch]').length,
+      };
+   });
+   assert.deepEqual(audit.withoutDescription, []);
+   assert.deepEqual(audit.duplicateIds, []);
+   assert.deepEqual(audit.withoutLabel, []);
+   assert.deepEqual(audit.brokenDescribedBy, []);
+   assert.equal(audit.switches, plugins.length);
+
+   const visibleItems = () => page.locator('#plugins li.item:visible').count();
+
+   // counters: one plugin was enabled by the test above
+   assert.equal(await page.locator('#enabled_total').textContent(), '1');
+   assert.match(await page.locator('#section-header .count').textContent(), /^1 \/ \d+$/);
+   assert.equal(await page.locator('.sections a[data-section=header] .count').textContent(), '1');
+
+   // search, from the keyboard
+   await page.keyboard.press('/');
+   await page.keyboard.type('sponsorblock');
+   assert.equal(await visibleItems(), 1);
+   assert.equal(await page.locator('#plugins mark').textContent(), 'SponsorBlock');
+   assert.equal(await page.locator('.sections li:visible').count(), 1);
+
+   await page.keyboard.type('zzzz');
+   assert.equal(await visibleItems(), 0);
+   assert.equal(await page.locator('.empty-state').isVisible(), true);
+
+   await page.keyboard.press('Escape');
+   assert.equal(await visibleItems(), plugins.length);
+
+   // only enabled
+   await page.locator('#filter_enabled').check({ force: true });
+   assert.equal(await visibleItems(), 1);
+   await page.locator('#filter_enabled').uncheck({ force: true });
+
+   // fold a section
+   const fold = page.locator('#section-comments h2 > button');
+   await fold.focus();
+   await page.keyboard.press('Enter');
+   assert.equal(await fold.getAttribute('aria-expanded'), 'false');
+   assert.equal(await page.locator('#section-comments li.item:visible').count(), 0);
+   await page.keyboard.press('Enter');
+   assert.equal(await fold.getAttribute('aria-expanded'), 'true');
+
+   // map => section
+   await page.locator('label[for=tab-map]').click();
+   await page.locator('.appearance > [data-section=playlist]').click();
+   assert.equal(await page.locator('#tab-plugins').isChecked(), true);
+   assert.equal(await page.evaluate(() => document.activeElement.closest('.group')?.dataset.section), 'playlist');
+
+   // a change is announced
+   await page.locator('#plugins input[name="pages-clear"]').check({ force: true });
+   assert.equal(await page.locator('#save_status').textContent(), 'Unsaved changes');
+   assert.equal(await page.locator('#enabled_total').textContent(), '2');
+
+   assert.deepEqual(log.errors, []);
+   await page.close();
+});
+
 test('on YouTube the enabled plugin runs, the disabled one does not', async () => {
    const page = await browser.context.newPage();
    const log = watchPage(page);

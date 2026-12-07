@@ -1,6 +1,7 @@
 window.nova_plugins.push({
    id: 'related-visibility',
    title: 'Collapse related section',
+   desc: "Keeps the list of related videos folded until you open it",
    // 'title:zh': '收起相关栏目',
    // 'title:ja': '関連セクションを折りたたむ',
    // 'title:ko': '관련 섹션 축소',

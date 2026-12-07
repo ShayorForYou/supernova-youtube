@@ -60,7 +60,7 @@ const Opt = {
    generate: {
 
       load(plugins_list) {
-         let title_local, desc_local, targetSection;
+         let title_local, desc_local;
 
          this.log('list nova_plugins:', plugins_list);
 
@@ -98,27 +98,54 @@ const Opt = {
 
                   const li = document.createElement('li');
                   li.className = 'item';
-                  li.innerHTML =
-                     `<div class="info" ${plugin.desc ? ` tooltip="${plugin.desc.replace(/"/g, "'")}" flow="up"` : ''}>
-                        <label for="${plugin.id}">${plugin.title}</label>
-                        ${plugin.opt_api_key_warn ? `<b tooltip="${i18n('opt_api_key_warn')}" flow="left"><span style="font-size: inherit;">⚠️</span></b>` : ''}
-                     </div>
-                     <div class="opt">
-                        <input type="checkbox" name="${plugin.id}" id="${plugin.id}" />
-                     </div>`;
-                  if (plugin.hasOwnProperty('plugins-conflict')) {
-                     li.querySelector('input').setAttribute('plugins-conflict', plugin['plugins-conflict']);
+
+                  const info = document.createElement('div');
+                  info.className = 'info';
+
+                  const label = document.createElement('label');
+                  label.htmlFor = plugin.id;
+                  label.textContent = plugin.title;
+                  info.append(label);
+
+                  if (plugin.opt_api_key_warn) {
+                     const badge = document.createElement('b');
+                     badge.textContent = 'API key';
+                     badge.setAttribute('tooltip', i18n('opt_api_key_warn'));
+                     badge.setAttribute('flow', 'up');
+                     info.append(badge);
                   }
+
+                  const input = document.createElement('input');
+                  input.type = 'checkbox';
+                  input.name = input.id = plugin.id;
+                  input.setAttribute('role', 'switch');
+
+                  // what the plugin does
+                  if (plugin.desc) {
+                     const desc = document.createElement('p');
+                     desc.className = 'desc';
+                     desc.id = plugin.id + '--desc';
+                     desc.textContent = plugin.desc;
+                     info.append(desc);
+                     input.setAttribute('aria-describedby', desc.id);
+                  }
+                  if (plugin.hasOwnProperty('plugins-conflict')) {
+                     input.setAttribute('plugins-conflict', plugin['plugins-conflict']);
+                  }
+
+                  const opt = document.createElement('div');
+                  opt.className = 'opt';
+                  opt.append(input);
+                  li.append(info, opt);
 
                   if (plugin.options) {
                      li.append(this.generate.options.apply(this, [plugin.options, plugin.id]));
                   }
 
-                  let p = this.UI.pluginsContainer;
-                  targetSection = `> #${plugin?.section?.toString().toLowerCase()}`;
-                  p += (plugin.section && document.body.querySelector(p + targetSection)) ? targetSection : '> #other';
-
-                  document.body.querySelector(p).append(li); // insert to section tab
+                  const section = plugin.section?.toString().toLowerCase();
+                  (document.body.querySelector(`${this.UI.pluginsContainer} ul[id="${section}"]`)
+                     || document.body.querySelector(`${this.UI.pluginsContainer} ul#other`)
+                  ).append(li); // insert to section
 
                } catch (err) {
                   console.error('Error plugin generate:\n', err.stack + '\n', plugin);
@@ -156,6 +183,7 @@ const Opt = {
 
             const exportContainer = document.createElement('li');
             const exportProperty = document.createElement(property._tagName);
+            let hint;
 
             if (property.type?.toLowerCase() == 'radio') {
                if (!property.hasOwnProperty('value')) {
@@ -197,7 +225,7 @@ const Opt = {
                   console.warn(`property title(${this.lang_code}) is empty:`, property.title);
                }
 
-               exportContainer.setAttribute('tooltip', property['title:' + this.lang_code] || property.title);
+               hint = property['title:' + this.lang_code] || property.title;
                delete property.title;
                delete property['title:' + this.lang_code];
             }
@@ -255,7 +283,18 @@ const Opt = {
                         const label = document.createElement(attr);
                         label.textContent = value;
                         label.htmlFor = (property.type?.toLowerCase() == 'radio') ? name : property.name;
-                        exportContainer.append(label);
+                        const labelBox = document.createElement('div');
+                        labelBox.className = 'label';
+                        labelBox.append(label);
+                        if (hint) {
+                           const hintEl = document.createElement('small');
+                           hintEl.className = 'hint';
+                           hintEl.id = name + '--hint';
+                           hintEl.textContent = hint;
+                           labelBox.append(hintEl);
+                           exportProperty.setAttribute('aria-describedby', hintEl.id);
+                        }
+                        exportContainer.append(labelBox);
                         // exportContainer.insertAdjacentHTML('beforeend", NOVA.createSafeHTML('<label>' + value + '</label>');
                         // exportContainer.insertAdjacentHTML('beforeend", NOVA.createSafeHTML('<label>' + value + '</label>'));
                         break;
@@ -294,179 +333,199 @@ const Opt = {
    },
 
    eventListener() {
-      let tabId;
+      const
+         form = document.body.querySelector('form'),
+         container = document.body.querySelector(this.UI.pluginsContainer),
+         groups = [...container.querySelectorAll('.group')],
+         nav = document.body.querySelector('.sections'),
+         navLink = section => nav.querySelector(`a[data-section="${section}"]`),
+         searchInput = form.querySelector('input[type=search]'),
+         enabledOnly = document.getElementById('filter_enabled'),
+         emptyState = container.querySelector('.empty-state'),
+         saveStatus = document.getElementById('save_status'),
+         isEnabled = item => item.querySelector(':scope > .opt > input').checked,
+         itemText = new Map(); // item => text to search in
 
-      // tab selector
+      let tabId;
       if (tabId = new URLSearchParams(location.search).get('tabs')) Opt.openTab(tabId);
-      // appearance map
-      document.body.querySelectorAll('.appearance > *')
-         .forEach(mapZone => {
-            // group is empty
-            if (document.body.querySelector(this.UI.pluginsContainer + `>#${mapZone.id}:empty`)) {
-               mapZone.classList.add('empty');
-            }
-            else {
-               // add click event
-               mapZone.addEventListener('click', () => {
-                  // show mapZone, hide other section
-                  switchClass({
-                     'remove_to_selector': `${this.UI.pluginsContainer} > *`,
-                     'add_to_selector': `${this.UI.pluginsContainer} > #${mapZone.id}`,
-                     'class_name': 'active',
-                  });
-                  // unset collapse state in all section title
-                  switchClass({
-                     'remove_to_selector': `${this.UI.pluginsContainer} > *`,
-                     'class_name': 'collapse',
-                  });
-                  // expand collapsed section
-                  switchClass({
-                     'remove_to_selector': `${this.UI.pluginsContainer} li.item`,
-                     'class_name': 'hide',
-                  });
-                  this.openTab('tab-plugins');
-               });
+
+      document.documentElement.lang = this.lang_code;
+
+      groups.forEach(group => group.querySelectorAll('li.item').forEach(item => {
+         itemText.set(item, item.textContent.toLowerCase());
+      }));
+
+      // search and "enabled only"
+      const applyFilter = () => {
+         const keyword = searchInput.value.trim().toLowerCase();
+         let shown = 0;
+
+         groups.forEach(group => {
+            let visible = 0;
+            group.querySelectorAll('li.item').forEach(item => {
+               const isFound = (!keyword || itemText.get(item).includes(keyword))
+                  && (!enabledOnly.checked || isEnabled(item));
+
+               item.hidden = !isFound;
+               if (isFound) visible++;
+               highlight(item.querySelector(':scope > .info > label'), keyword);
+            });
+            // a section without plugins to show
+            group.hidden = !visible;
+            navLink(group.dataset.section)?.parentElement.toggleAttribute('hidden', !visible);
+            shown += visible;
+         });
+         emptyState.hidden = Boolean(shown);
+      };
+
+      function highlight(label, keyword) {
+         const title = label.dataset.title ??= label.textContent;
+         const idx = keyword ? title.toLowerCase().indexOf(keyword) : -1;
+
+         if (idx === -1) return label.textContent = title;
+
+         const mark = document.createElement('mark');
+         mark.textContent = title.slice(idx, idx + keyword.length);
+         label.replaceChildren(title.slice(0, idx), mark, title.slice(idx + keyword.length));
+      }
+
+      // how many plugins are enabled
+      const updateCounts = () => {
+         let total = 0;
+         groups.forEach(group => {
+            const
+               items = [...group.querySelectorAll('li.item')],
+               enabled = items.filter(isEnabled).length,
+               link = navLink(group.dataset.section);
+
+            total += enabled;
+            group.querySelector('.count').textContent = `${enabled} / ${items.length}`;
+            if (link) {
+               const count = link.querySelector('.count');
+               count.textContent = enabled || '';
+               count.setAttribute('aria-label', `${enabled} enabled`);
             }
          });
+         document.getElementById('enabled_total').textContent = total;
+      };
 
-      // link show_all_plugins
+      const setCollapsed = (group, collapsed) => {
+         group.classList.toggle('collapsed', collapsed);
+         group.querySelector('h2 > button').setAttribute('aria-expanded', !collapsed);
+      };
+
+      const openSection = section => {
+         const group = groups.find(group => group.dataset.section == section);
+         if (!group) return;
+
+         this.openTab('tab-plugins');
+         if (group.hidden) { // out of the filter
+            searchInput.value = '';
+            enabledOnly.checked = false;
+            applyFilter();
+         }
+         setCollapsed(group, false);
+         group.scrollIntoView({
+            behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+            block: 'start',
+         });
+         group.querySelector('h2 > button').focus({ preventScroll: true });
+      };
+
+      // tab "map": parts of the page
+      document.body.querySelectorAll('.appearance > [data-section]')
+         .forEach(zone => {
+            const group = groups.find(group => group.dataset.section == zone.dataset.section);
+            if (!group?.querySelector('li.item')) {
+               zone.classList.add('empty');
+               zone.disabled = true;
+               return;
+            }
+            zone.addEventListener('click', () => openSection(zone.dataset.section));
+         });
+
+      // list of sections
+      nav.addEventListener('click', evt => {
+         const link = evt.target.closest('a[data-section]');
+         if (!link) return;
+         evt.preventDefault();
+         openSection(link.dataset.section);
+      });
+
+      // tab "plugins": show all
       document.getElementById('show_all_plugins')
          .addEventListener('click', () => {
-            // show all section
-            switchClass({
-               'remove_to_selector': `${this.UI.pluginsContainer} > *`,
-               'add_to_selector': `${this.UI.pluginsContainer} > *`,
-               'class_name': 'active'
-            });
-            // unset collapse state in all section title
-            switchClass({
-               'remove_to_selector': `${this.UI.pluginsContainer} > *`,
-               'class_name': 'collapse'
-            });
-            // expand collapsed section
-            switchClass({
-               'remove_to_selector': `${this.UI.pluginsContainer} li.item`,
-               'class_name': 'hide'
-            });
-            // clear searchInput
-            // if (search = document.body.querySelector('form input[type=search]')) {
-            //    searchInput.value = '';
-            //    searchInput.dispatchEvent(new Event('change'));
-            // }
-            this.openTab('tab-plugins');
+            searchInput.value = '';
+            enabledOnly.checked = false;
+            groups.forEach(group => setCollapsed(group, false));
+            applyFilter();
          });
 
-      // group spoiler
-      // if (document.body.clientWidth < 350) { // check in popup
-      document.body.querySelectorAll(this.UI.pluginsContainer + '> ul')
-         .forEach(ul => ul.addEventListener('click', ({ target }) => {
-            target.classList.toggle('collapse')
-            target.querySelectorAll('li.item').forEach(li => li.classList.toggle('hide'));
-         }));
-      // }
+      // fold a section
+      container.addEventListener('click', evt => {
+         const btn = evt.target.closest('.group > h2 > button');
+         if (btn) setCollapsed(btn.closest('.group'), !btn.closest('.group').classList.contains('collapsed'));
+      });
 
-      // reload page after localization change
+      container.addEventListener('change', evt => {
+         if (evt.target.matches('li.item > .opt > input')) updateCounts();
+      });
+
+      searchInput.addEventListener('input', applyFilter);
+      enabledOnly.addEventListener('change', applyFilter);
+      document.getElementById('search_clear')
+         .addEventListener('click', () => {
+            searchInput.value = '';
+            applyFilter();
+            searchInput.focus();
+         });
+
+      document.addEventListener('keydown', evt => {
+         // "/" - to search
+         if (evt.key == '/' && !evt.ctrlKey && !evt.metaKey && !evt.altKey
+            && !evt.target.closest('input, textarea, select, [contenteditable]')
+         ) {
+            evt.preventDefault();
+            this.openTab('tab-plugins');
+            searchInput.focus();
+         }
+         else if (evt.key == 'Escape' && evt.target == searchInput && searchInput.value) {
+            searchInput.value = '';
+            applyFilter();
+         }
+      });
+
+      // which section is on the screen
+      if ('IntersectionObserver' in window) {
+         const onScreen = new Set();
+         const observer = new IntersectionObserver(entries => {
+            entries.forEach(entry => onScreen[entry.isIntersecting ? 'add' : 'delete'](entry.target));
+            const current = groups.find(group => onScreen.has(group));
+            nav.querySelectorAll('a[data-section]').forEach(link => {
+               if (link.dataset.section == current?.dataset.section) link.setAttribute('aria-current', 'true');
+               else link.removeAttribute('aria-current');
+            });
+         }, { rootMargin: '-90px 0px -55% 0px' });
+         groups.forEach(group => observer.observe(group));
+      }
+
+      // state of saving
+      document.addEventListener('change', ({ target }) => {
+         if (target.name && target.name != 'tabs') saveStatus.textContent = 'Unsaved changes';
+      });
       document.addEventListener('submit', evt => {
+         Promise.resolve().then(() => FormManager.saving).then(() => saveStatus.textContent = 'All changes saved');
+
          if (evt.target?.lang_code.value != Opt.lang_code) {
-            // the settings are saved in "FormManager.saveOptions"
             Promise.resolve(FormManager.saving).then(() => Opt.openTab('tab-plugins', 'reload_page'));
          }
       });
 
-      // search bar
-      const searchInput = document.body.querySelector('form input[type=search]');
-      ['change', 'keyup'].forEach(evt => {
-         searchInput.addEventListener(evt, function () {
-            searchFilterHTML({
-               'keyword': this.value,
-               'search_selectors': `${Opt.UI.pluginsContainer} li.item`,
-               'filter_selector': 'label',
-               // 'highlight_class': 'nova-mark-text',
-            });
-         });
-      });
-      // clear search-box
-      document.getElementById('search_clear')
-         .addEventListener('dblclick', () => {
-            searchInput.value = '';
-            searchInput.dispatchEvent(new Event('change'));
-         });
-
-      function searchFilterHTML({
-         keyword = required(),
-         search_selectors = required(),
-         filter_selector,
-         highlight_class,
-      }) {
-         // console.debug('searchFilterHTML:', ...arguments);
-         keyword = keyword.toString().toLowerCase();
-
-         document.body.querySelectorAll(search_selectors)
-            .forEach(item => {
-               const text = item.innerText;
-               const isfound = text.toLowerCase().includes(keyword);
-
-               if (filter_selector) {
-                  item.querySelectorAll(filter_selector).forEach(highlight);
-               }
-               else {
-                  highlight(item);
-               }
-
-               function highlight(el) {
-                  // clear highlight tags
-                  if (el.innerHTML.includes('<mark ')) {
-                     el.innerHTML = el.innerHTML.replace(/<\/?mark[^>]*>/g, '');
-                  }
-                  // hide el out of search
-                  item.style.display = isfound ? '' : 'none';
-
-                  if (isfound && keyword) {
-                     highlightTerm({
-                        target: el,
-                        keyword,
-                        highlight_class,
-                     });
-                  }
-               }
-            });
-
-         function highlightTerm({ target = required(), keyword = required(), highlightClass }) {
-            // console.debug('highlightTerm:', ...arguments);
-            const
-               // content = target.innerHTML,
-               content = target.textContent,
-               pattern = new RegExp('(>[^<.]*)?(' + escapeRegExp(keyword) + ')([^<.]*)?', 'gi'),
-               highlightStyle = highlightClass ? `class="${highlightClass}"` : 'style="background-color:#afafaf"',
-               replaceWith = `$1<mark ${highlightStyle}>$2</mark>$3`,
-               marked = content.replaceAll(pattern, replaceWith);
-
-            return (target.innerHTML = marked) !== content;
-         }
-
-         // function escapeRegExp(string) {
-         //    return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-         // }
-         function escapeRegExp(str) { // Escape RegExp special characters
-            return str.replace(/[|\\{}()[\]^$+*?.]/g, '\\$&'); // skip '.', '+', '?', и '*'
-         }
-      }
-
-      function switchClass({
-         remove_to_selector,
-         add_to_selector,
-         class_name = required(),
-      }) {
-         // console.debug('switchClass:', ...arguments);
-         // hide all
-         if (remove_to_selector) {
-            document.body.querySelectorAll(remove_to_selector).forEach(i => i.classList.remove(class_name));
-         }
-         // target show
-         if (add_to_selector) {
-            document.body.querySelectorAll(add_to_selector).forEach(i => i.classList.add(class_name));
-         }
-      }
+      applyFilter();
+      updateCounts();
+      // the form is filled from the storage later (FormManager.init)
+      new MutationObserver(() => document.body.classList.contains('preload') || updateCounts())
+         .observe(document.body, { attributes: true, attributeFilter: ['class'] });
    },
 
    init() {

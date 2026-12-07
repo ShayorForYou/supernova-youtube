@@ -1,6 +1,7 @@
 window.nova_plugins.push({
    id: 'playlist-collapse',
    title: 'Collapse playlist',
+   desc: "Keeps the playlist panel folded on the watch page",
    // 'title:zh': '播放列表自动折叠',
    // 'title:ja': 'プレイリストの自動折りたたみ',
    // 'title:ko': '재생목록 자동 축소',

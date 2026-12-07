@@ -9,6 +9,7 @@
 window.nova_plugins.push({
    id: 'player-hide-elements',
    title: 'Hide some player buttons/elements',
+   desc: "Hides chosen parts of the player: ambient glow, end-screen video wall, cards and more",
    // 'title:zh': '隐藏一些播放器按钮/元素',
    // 'title:ja': '一部のプレーヤーのボタン/要素を非表示にする',
    // 'title:ko': '',

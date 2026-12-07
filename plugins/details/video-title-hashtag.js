@@ -1,6 +1,7 @@
 window.nova_plugins.push({
    id: 'video-title-hashtag',
    title: 'Title hashtag',
+   desc: "Hides the hashtags above the video title or removes their color",
    // 'title:zh': '',
    // 'title:ja': '',
    // 'title:ko': '',

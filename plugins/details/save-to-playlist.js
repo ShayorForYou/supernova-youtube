@@ -1,6 +1,7 @@
 window.nova_plugins.push({
    id: 'save-to-playlist',
    title: 'Add sort/filter to "Save to playlist" menu',
+   desc: "Adds search and sorting to the 'Save to playlist' menu",
    // 'title:zh': '将排序/过滤器添加到“保存到播放列表”菜单',
    // 'title:ja': '「プレイリストに保存」メニューにソート/フィルターを追加',
    // 'title:ko': '"재생 목록에 저장" 메뉴에 정렬/필터 추가',

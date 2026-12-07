@@ -4,6 +4,7 @@
 window.nova_plugins.push({
    id: 'details-buttons-visibility',
    title: 'Buttons hide',
+   desc: "Hides buttons under the video such as Subscribe, Join or Like, or removes their labels",
    // 'title:zh': '按钮隐藏',
    // 'title:ja': 'ボタンを非表示にする',
    // 'title:ko': '',

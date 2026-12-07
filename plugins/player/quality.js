@@ -20,6 +20,7 @@
 window.nova_plugins.push({
    id: 'video-quality',
    title: 'Video quality',
+   desc: "Sets the default video quality, with separate choices for music playlists and full screen",
    // 'title:zh': '视频质量',
    // 'title:ja': 'ビデオ品質',
    // 'title:ko': '비디오 품질',

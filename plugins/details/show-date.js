@@ -9,6 +9,7 @@ window.nova_plugins.push({
    id: 'video-date-format',
    // title: 'Displaying date format',
    title: 'Date format display',
+   desc: "Shows the publication date of a video in the format you choose",
    // 'title:zh': '显示日期格式',
    // 'title:ja': '日付形式の表示',
    // 'title:ko': '',

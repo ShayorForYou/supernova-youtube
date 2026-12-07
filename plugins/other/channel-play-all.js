@@ -2,6 +2,7 @@ window.nova_plugins.push({
    id: 'channel-play-all',
    // title: 'Add "Play All" button to channel page',
    title: 'Add "Play All" button',
+   desc: "Adds a button on channel pages that plays the videos of the channel as a playlist",
    // 'title:zh': '在频道页面添加“Play All”按钮',
    // 'title:ja': 'チャンネルページに「Play All」ボタンを追加',
    // 'title:ko': '채널 페이지에 "Play All" 버튼 추가',

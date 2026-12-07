@@ -1,6 +1,7 @@
 window.nova_plugins.push({
    id: 'sidebar-thumbs-channel-link-patch',
    title: 'Fix channel links in sidebar',
+   desc: "Makes the channel name on sidebar videos open the channel instead of the video",
    // 'title:zh': '修复侧边栏中的频道链接',
    // 'title:ja': 'サイドバーのチャネルリンクを修正',
    // 'title:ko': '사이드바에서 채널 링크 수정',

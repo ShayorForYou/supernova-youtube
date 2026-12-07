@@ -1,6 +1,7 @@
 window.nova_plugins.push({
    id: 'player-progress-bar-color',
    title: 'Player progress bar color',
+   desc: "Sets your own color for the player progress bar",
    // 'title:zh': '播放器进度条颜色',
    // 'title:ja': 'プレーヤーのプログレスバーの色',
    // 'title:ko': '',

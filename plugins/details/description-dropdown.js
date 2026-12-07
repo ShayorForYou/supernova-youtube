@@ -9,6 +9,7 @@
 window.nova_plugins.push({
    id: 'description-dropdown',
    title: 'Dropdown description',
+   desc: "Shows the video description in a dropdown panel instead of in the page",
    // title: 'Description section in dropdown menu',
    // 'title:zh': '下拉菜单中的描述部分',
    // 'title:ko': '',

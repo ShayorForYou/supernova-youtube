@@ -3,6 +3,7 @@ window.nova_plugins.push({
    // title: 'Remove "Are you there" prompt',
    // title: 'Disable the "Continue watching?" popup',
    title: 'Skip "Continue watching?" popup',
+   desc: "Dismisses the 'Video paused. Continue watching?' prompt so playback goes on",
    // title: 'Player stay active forever',
    // title: 'Disable player sleep mode',
    // 'title:zh': '玩家永远保持活跃',

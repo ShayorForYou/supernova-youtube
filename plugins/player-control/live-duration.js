@@ -5,6 +5,7 @@
 window.nova_plugins.push({
    id: 'player-live-duration',
    title: 'Show duration on live video',
+   desc: "Shows how long a live stream has been running",
    // 'title:zh': '显示直播视频的时长',
    // 'title:ja': 'ライブビデオの表示時間',
    // 'title:ko': '',

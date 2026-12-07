@@ -13,6 +13,7 @@
 window.nova_plugins.push({
    id: 'channel-default-tab',
    title: 'Default tab (for channel page)',
+   desc: "Opens channels on the tab you choose, such as Videos, instead of Home",
    // 'title:zh': '频道页默认选项卡',
    // 'title:ja': 'チャンネルページのデフォルトタブ',
    // 'title:ko': '채널 페이지의 기본 탭',

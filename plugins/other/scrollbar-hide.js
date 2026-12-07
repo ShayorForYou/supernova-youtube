@@ -1,6 +1,7 @@
 window.nova_plugins.push({
    id: 'scrollbar-hide',
    title: 'Hide scrollbar (for watch page)',
+   desc: "Hides the page scrollbar on the watch page",
    // 'title:zh': '',
    // 'title:ja': '',
    // 'title:ko': '',

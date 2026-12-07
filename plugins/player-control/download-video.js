@@ -5,6 +5,7 @@
 window.nova_plugins.push({
    id: 'download-video',
    title: 'Download video',
+   desc: "Adds a download button that sends the video to an external service",
    // 'title:zh': '下载视频',
    // 'title:ja': 'ビデオをダウンロードする',
    // 'title:ko': '',

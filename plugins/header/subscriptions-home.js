@@ -1,6 +1,7 @@
 window.nova_plugins.push({
    id: 'subscriptions-home',
    title: 'Redirect from home page to subscriptions page',
+   desc: "Opens your subscriptions feed whenever you go to the home page",
    // 'title:zh': '从主页重定向到订阅页面',
    // 'title:ja': 'ホーム ページからサブスクリプション ページへのリダイレクト',
    // 'title:ko': '',

@@ -1,6 +1,7 @@
 window.nova_plugins.push({
    id: 'search-query',
    title: 'Search filter',
+   desc: "Applies your default sorting and upload date to every search",
    // 'title:zh': '搜索过滤器',
    // 'title:ja': '検索フィルター',
    // 'title:ko': '검색 필터',

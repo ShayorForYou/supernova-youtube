@@ -1,6 +1,7 @@
 window.nova_plugins.push({
    id: 'header-compact',
    title: 'Header compact',
+   desc: "Makes the top bar thinner to leave more room for the page",
    // 'title:zh': '标题紧凑',
    // 'title:ja': 'ヘッダーコンパクト',
    // 'title:ko': '헤더 컴팩트',

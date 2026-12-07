@@ -5,6 +5,7 @@
 window.nova_plugins.push({
    id: 'page-title-time',
    title: 'Show time in tab title',
+   desc: "Shows the video time in the title of the browser tab",
    // 'title:zh': '在标签标题中显示时间',
    // 'title:ja': 'タブタイトルに時間を表示する',
    // 'title:ko': '탭 제목에 시간 표시',

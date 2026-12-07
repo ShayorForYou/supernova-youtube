@@ -13,6 +13,7 @@
 window.nova_plugins.push({
    id: 'playlist-duration',
    title: 'Show playlist duration',
+   desc: "Shows the total length of a playlist",
    // 'title:zh': '显示播放列表持续时间',
    // 'title:ja': 'プレイリストの期間を表示',
    // 'title:ko': '재생목록 재생시간 표시',

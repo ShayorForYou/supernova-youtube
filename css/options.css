@@ -20,6 +20,8 @@
    --mark: #ffe58a;
    --shadow: 0 1px 2px rgb(20 20 45 / .05), 0 10px 30px -18px rgb(20 20 45 / .25);
 
+   --warn-soft: rgb(217 130 43 / .14);
+   --toolbar-h: 58px;
    --radius: 16px;
    --radius-s: 10px;
    --gradient: linear-gradient(135deg, #ff7a59 0%, #f0478c 45%, #6558f5 100%);
@@ -90,8 +92,31 @@ mark {
    border-radius: 3px;
 }
 
-.hide {
+.hide,
+[hidden] {
    display: none !important;
+}
+
+:is(a, button, summary):focus-visible,
+input[type=checkbox]:focus-visible {
+   outline: 2px solid var(--accent);
+   outline-offset: 2px;
+}
+
+kbd {
+   padding: 1px 5px;
+   background-color: var(--surface-2);
+   border: 1px solid var(--border);
+   border-radius: 5px;
+   font: 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@media (prefers-reduced-motion: reduce) {
+   *, *::before, *::after {
+      animation-duration: .01ms !important;
+      transition-duration: .01ms !important;
+      scroll-behavior: auto !important;
+   }
 }
 
 ::-webkit-scrollbar {
@@ -393,7 +418,16 @@ input[type=checkbox]:checked::before {
 
 /* tabs */
 .tabbed > input[name=tabs] {
-   display: none;
+   position: absolute;
+   width: 1px;
+   height: 1px;
+   opacity: 0;
+   pointer-events: none;
+}
+
+.tabbed > input[name=tabs]:focus-visible + label {
+   outline: 2px solid var(--accent);
+   outline-offset: 2px;
 }
 
 .tabbed > label {
@@ -485,6 +519,8 @@ div.between {
 .appearance > * {
    position: relative;
    min-height: 44px;
+   padding: 0;
+   font: inherit;
    background-color: var(--surface-2);
    border: 1px solid var(--border);
    border-radius: var(--radius-s);
@@ -538,6 +574,7 @@ div.between {
 .appearance > .empty {
    opacity: .4;
    cursor: default;
+   pointer-events: none;
 }
 
 .appearance > .empty > span {
@@ -546,13 +583,15 @@ div.between {
 
 /* ---------- tab: plugins ---------- */
 
-.toolbar {
+div.between.toolbar {
    position: sticky;
    top: 0;
    z-index: 5;
-   margin: 0 -24px 6px;
+   grid-template-columns: minmax(0, 1fr) auto auto auto;
+   min-height: var(--toolbar-h);
+   margin: 0 -24px 8px;
    padding: 10px 24px;
-   background-color: color-mix(in srgb, var(--bg) 86%, transparent);
+   background-color: color-mix(in srgb, var(--bg) 88%, transparent);
    backdrop-filter: blur(10px);
 }
 
@@ -575,19 +614,19 @@ div.between {
 
 .search_box #search_clear {
    position: absolute;
-   top: 0;
+   top: 4px;
    right: 4px;
-   display: flex;
-   align-items: center;
-   justify-content: center;
-   width: 34px;
-   height: 100%;
+   width: 30px;
+   min-height: 30px;
+   height: 30px;
+   padding: 0;
+   background: none;
+   border: 0;
    color: var(--muted);
-   cursor: pointer;
-   user-select: none;
 }
 
 .search_box #search_clear:hover {
+   background-color: var(--surface-2);
    color: var(--text);
 }
 
@@ -595,85 +634,246 @@ input[type=search]:placeholder-shown + #search_clear {
    visibility: hidden;
 }
 
-#plugins {
-   display: grid;
-   gap: 16px;
+.chip {
+   display: flex;
+   align-items: center;
+   gap: 8px;
+   color: var(--muted);
+   font-weight: 600;
+   white-space: nowrap;
+   user-select: none;
 }
 
-/* a section */
-#plugins > ul {
-   display: grid;
-   grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
-   align-items: start;
-   padding: 6px;
-   background-color: var(--surface);
-   border: 1px solid var(--border);
-   border-radius: var(--radius);
-   box-shadow: var(--shadow);
+.chip:has(input:checked) {
+   color: var(--accent);
 }
 
-#plugins > ul:empty,
-#plugins > ul:not(.active) {
+.chip input[type=checkbox] {
+   width: 32px;
+   height: 18px;
+}
+
+.chip input[type=checkbox]::before {
+   top: 2px;
+   left: 2px;
+   width: 14px;
+   height: 14px;
+}
+
+.chip input[type=checkbox]:checked::before {
+   transform: translateX(14px);
+}
+
+.status {
+   color: var(--muted);
+   font-size: 12px;
+   white-space: nowrap;
+}
+
+.status:empty {
    display: none;
 }
 
-/* the title of a section. A click on it folds the section */
-#plugins > ul::before {
-   grid-column: 1 / -1;
-   padding: 10px 12px 8px;
-   color: var(--muted);
+.layout {
+   display: grid;
+   grid-template-columns: 220px minmax(0, 1fr);
+   align-items: start;
+   gap: 20px;
+}
+
+/* list of sections */
+.sections {
+   position: sticky;
+   top: calc(var(--toolbar-h) + 8px);
+}
+
+.sections ul {
+   display: grid;
+   gap: 2px;
+}
+
+.nav-title {
+   display: flex;
+   align-items: baseline;
+   justify-content: space-between;
+   margin-bottom: 8px;
+   padding: 0 12px;
    font-size: 12px;
    font-weight: 700;
    letter-spacing: .08em;
    text-transform: uppercase;
-   cursor: pointer;
+   color: var(--muted);
 }
 
-#plugins > ul::after {
+.nav-title span {
+   font-weight: 500;
+   letter-spacing: 0;
+   text-transform: none;
+}
+
+.nav-title b {
+   color: var(--accent);
+}
+
+.nav-hint {
+   margin-top: 14px;
+   padding: 0 12px;
+   color: var(--muted);
+   font-size: 12px;
+}
+
+.sections a {
+   display: flex;
+   align-items: center;
+   justify-content: space-between;
+   gap: 8px;
+   padding: 8px 12px;
+   border-left: 3px solid transparent;
+   border-radius: var(--radius-s);
+   color: var(--muted);
+   font-weight: 600;
+}
+
+.sections a:hover {
+   background-color: var(--surface-2);
+   color: var(--text);
+   text-decoration: none;
+}
+
+/* the section on the screen */
+.sections a[aria-current] {
+   background-color: var(--accent-soft);
+   border-left-color: var(--accent);
+   color: var(--accent);
+}
+
+.count {
+   flex: none;
+   color: var(--muted);
+   font-size: 12px;
+   font-weight: 600;
+   font-variant-numeric: tabular-nums;
+}
+
+.sections .count:not(:empty) {
+   min-width: 22px;
+   padding: 1px 7px;
+   background-color: var(--accent);
+   border-radius: 999px;
+   color: var(--on-accent);
+   text-align: center;
+}
+
+#plugins {
+   display: grid;
+   gap: 16px;
+   min-width: 0;
+}
+
+.empty-state {
+   padding: 48px 20px;
+   color: var(--muted);
+   text-align: center;
+}
+
+/* a section */
+.group {
+   background-color: var(--surface);
+   border: 1px solid var(--border);
+   border-radius: var(--radius);
+   box-shadow: var(--shadow);
+   scroll-margin-top: calc(var(--toolbar-h) + 6px);
+}
+
+/* its title stays on the screen: it is clear what is being edited */
+.group > h2 {
+   position: sticky;
+   top: var(--toolbar-h);
+   z-index: 3;
+   display: flex;
+   align-items: center;
+   gap: 12px;
+   margin: 0;
+   padding: 6px 18px 6px 6px;
+   background-color: var(--surface);
+   border-bottom: 1px solid var(--border);
+   border-radius: var(--radius) var(--radius) 0 0;
+   font-size: inherit;
+}
+
+.group.collapsed > h2 {
+   border-bottom-color: transparent;
+   border-radius: var(--radius);
+}
+
+.group > h2 > button {
+   flex: 1;
+   display: flex;
+   align-items: baseline;
+   gap: 10px;
+   min-width: 0;
+   padding: 8px 12px;
+   background: none;
+   border: 0;
+   border-radius: var(--radius-s);
+   font-weight: 400;
+   text-align: left;
+}
+
+.group > h2 > button:hover {
+   background-color: var(--surface-2);
+}
+
+.group > h2 > button::before {
    content: "";
-   position: absolute;
-   top: 20px;
-   right: 20px;
-   width: 8px;
-   height: 8px;
+   flex: none;
+   align-self: center;
+   width: 7px;
+   height: 7px;
+   margin: 0 4px 3px 2px;
    border: solid var(--muted);
    border-width: 0 2px 2px 0;
    transform: rotate(45deg);
-   pointer-events: none;
    transition: transform .15s;
 }
 
-#plugins > ul {
-   position: relative;
-}
-
-#plugins > ul.collapse::after {
+.group.collapsed > h2 > button::before {
+   margin-bottom: 0;
    transform: rotate(-45deg);
 }
 
-#plugins > ul.collapse::before {
-   padding-bottom: 10px;
+.group .name {
+   font-size: 15px;
+   font-weight: 700;
 }
 
-#plugins > #player::before { content: "Player"; }
-#plugins > #player-control::before { content: "Player controls"; }
-#plugins > #thumbs::before { content: "Thumbnails"; }
-#plugins > #other::before { content: "Other"; }
-#plugins > #details::before { content: "Below the video"; }
-#plugins > #details-buttons::before { content: "Action buttons"; }
-#plugins > #comments::before { content: "Comments"; }
-#plugins > #playlist::before { content: "Playlist"; }
-#plugins > #sidebar::before { content: "Sidebar"; }
-#plugins > #header::before { content: "Header"; }
+.group .about-section {
+   overflow: hidden;
+   color: var(--muted);
+   font-size: 12.5px;
+   text-overflow: ellipsis;
+}
+
+.group > ul {
+   display: grid;
+   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+   align-items: start;
+   gap: 2px;
+   padding: 8px;
+}
+
+.group.collapsed > ul {
+   display: none;
+}
 
 /* a plugin */
 .item {
    display: grid;
-   grid-template-columns: 1fr auto;
+   grid-template-columns: minmax(0, 1fr) auto;
    grid-template-areas: "info opt" "ul ul";
-   align-items: center;
-   column-gap: 12px;
-   padding: 9px 12px;
+   align-items: start;
+   column-gap: 14px;
+   padding: 10px 12px;
    border-radius: var(--radius-s);
    transition: background-color .15s;
 }
@@ -693,22 +893,35 @@ input[type=search]:placeholder-shown + #search_clear {
 }
 
 .info > label {
-   font-weight: 500;
+   font-weight: 600;
 }
 
+/* what the plugin does */
+.desc {
+   margin-top: 2px;
+   color: var(--muted);
+   font-size: 12.5px;
+   line-height: 1.4;
+}
+
+/* needs the API key */
 .info > b {
+   display: inline-block;
    margin-left: 6px;
-   font-size: 12px;
+   padding: 0 7px;
+   background-color: var(--warn-soft);
+   border-radius: 999px;
+   color: var(--warn);
+   font-size: 11px;
+   font-weight: 600;
+   vertical-align: 1px;
    cursor: help;
-}
-
-.item:has(> .opt > input:not(:checked)) .info > b:not(:hover) {
-   opacity: .35;
 }
 
 .opt {
    grid-area: opt;
    display: flex;
+   padding-top: 1px;
 }
 
 /* a plugin that conflicts with an enabled one */
@@ -725,7 +938,7 @@ input[type=search]:placeholder-shown + #search_clear {
 .item > ul {
    grid-area: ul;
    display: grid;
-   gap: 7px;
+   gap: 8px;
    margin-top: 10px;
    padding: 2px 0 2px 12px;
    border-left: 2px solid var(--accent);
@@ -734,18 +947,20 @@ input[type=search]:placeholder-shown + #search_clear {
 
 .item > ul > li {
    display: grid;
-   grid-template-columns: 1fr auto;
+   grid-template-columns: minmax(0, 1fr) auto;
    align-items: center;
    gap: 4px 12px;
 }
 
-.item > ul > li > label {
+.item > ul > li > .label {
    min-width: 0;
-   color: var(--muted);
 }
 
-.item > ul > li:hover > label {
-   color: var(--text);
+.hint {
+   display: block;
+   color: var(--muted);
+   font-size: 12px;
+   line-height: 1.35;
 }
 
 .item > ul > li > :is(textarea, select[multiple]) {
@@ -756,6 +971,47 @@ input[type=search]:placeholder-shown + #search_clear {
 
 .item > ul > li > input[type=text] {
    width: 11em;
+}
+
+@media (max-width: 900px) {
+   .layout {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 10px;
+   }
+
+   /* the list of sections becomes a row */
+   .sections {
+      top: calc(var(--toolbar-h) - 1px);
+      z-index: 4;
+      margin: 0 -24px;
+      padding: 6px 24px;
+      background-color: var(--bg);
+   }
+
+   .sections ul {
+      display: flex;
+      overflow-x: auto;
+      gap: 6px;
+      scrollbar-width: none;
+   }
+
+   .sections a {
+      border-left: 0;
+      white-space: nowrap;
+   }
+
+   .nav-title, .nav-hint, .status {
+      display: none;
+   }
+
+   .group > h2 {
+      position: static;
+   }
+
+   div.between.toolbar {
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      margin-bottom: 0;
+   }
 }
 
 /* ---------- tab: other ---------- */

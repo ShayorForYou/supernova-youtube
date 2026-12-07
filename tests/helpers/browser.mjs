@@ -114,7 +114,7 @@ export async function enablePlugins(page, ids = []) {
    const invalid = await page.$$eval('form :invalid', fields => fields.map(field => field.id || field.name));
    if (invalid.length) throw new Error('the options form is invalid: ' + invalid.join(', '));
 
-   await page.locator('#plugins').locator('xpath=..').locator('button[type=submit]').click();
+   await page.locator('.toolbar button[type=submit]').click();
    await page.waitForFunction(() => !document.querySelector('button[type=submit][disabled]'));
    return all;
 }

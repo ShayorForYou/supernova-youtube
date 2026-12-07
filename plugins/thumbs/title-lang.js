@@ -5,6 +5,7 @@
 window.nova_plugins.push({
    id: 'thumbs-title-lang',
    title: "Show titles original language",
+   desc: "Shows video titles in their original language instead of an automatic translation",
    // 'title:zh': '显示缩略图标题原始语言',
    // 'title:ja': 'サムネイルのタイトルを元の言語で表示する',
    // 'title:ko': '',

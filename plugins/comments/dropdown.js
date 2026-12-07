@@ -2,6 +2,7 @@
 window.nova_plugins.push({
    id: 'comments-dropdown',
    title: 'Dropdown comments section',
+   desc: "Shows the comments in a dropdown panel instead of under the video",
    // title: 'Comments section in dropdown menu',
    // 'title:zh': '下拉菜单中的评论部分',
    // 'title:ja': 'ドロップダウンメニューのコメントセクション',

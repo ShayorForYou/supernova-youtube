@@ -1,6 +1,7 @@
 window.nova_plugins.push({
    id: 'comments-visibility',
    title: 'Collapse comments section',
+   desc: "Keeps the comments section folded until you open it",
    // 'title:zh': '收起评论区',
    // 'title:ja': 'コメント欄を折りたたむ',
    // 'title:ko': '댓글 섹션 축소',

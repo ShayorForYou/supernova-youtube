@@ -7,6 +7,7 @@ window.nova_plugins.push({
    // id: 'player-quick-controls',
    id: 'player-quick-buttons',
    title: 'Add custom player buttons',
+   desc: "Adds extra buttons to the player, such as screenshot and playback speed",
    // 'title:zh': 'カスタム プレーヤー ボタンを追加する',
    // 'title:ja': 'カスタム プレーヤー ボタンを追加する',
    // 'title:ko': '맞춤 플레이어 버튼 추가',

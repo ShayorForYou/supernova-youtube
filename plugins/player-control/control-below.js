@@ -2,6 +2,7 @@
 window.nova_plugins.push({
    id: 'player-control-below',
    title: 'Control panel below the player',
+   desc: "Moves the player control bar under the video so it does not cover the picture",
    // 'title:zh': '控制面板位于播放器下方',
    // 'title:ja': 'プレーヤーの下にあるコントロールパネル',
    // 'title:ko': '',

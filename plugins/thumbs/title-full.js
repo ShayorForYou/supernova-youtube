@@ -2,6 +2,7 @@ window.nova_plugins.push({
    // id: 'thumbs_title_show_full',
    id: 'thumbs-title-show-full',
    title: 'Show full title',
+   desc: "Shows long video titles in full instead of cutting them off",
    // 'title:zh': '显示完整标题',
    // 'title:ja': '完全なタイトルを表示',
    // 'title:ko': '전체 제목 표시',

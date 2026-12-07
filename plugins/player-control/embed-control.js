@@ -4,6 +4,7 @@
 window.nova_plugins.push({
    id: 'embed-show-control-force',
    title: 'Force enable control panel (for embed)',
+   desc: "Shows the control bar in embedded players where the site has hidden it",
    // 'title:zh': '埋め込みでコントロール パネルを強制的に有効にする',
    // 'title:ja': '强制启用嵌入的控制面板',
    // 'title:ko': '임베디드에서 강제 활성화 제어판',

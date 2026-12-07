@@ -5,6 +5,7 @@
 window.nova_plugins.push({
    id: 'player-loop',
    title: 'Add repeat (loop) playback button',
+   desc: "Adds a button to the player that repeats the current video",
    // Repeat the video you're watching.
    // 'title:zh': '添加循环播放按钮',
    // 'title:ja': 'ループ再生ボタンを追加する',

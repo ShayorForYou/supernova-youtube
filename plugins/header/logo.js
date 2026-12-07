@@ -2,6 +2,7 @@ window.nova_plugins.push({
    id: 'page-logo',
    // title: 'YouTube logo',
    title: 'YouTube logo link',
+   desc: "Sets where the YouTube logo leads when you click it",
    // 'title:zh': 'YouTube 徽标',
    // 'title:ja': 'YouTubeロゴ',
    // 'title:ko': '유튜브 로고',

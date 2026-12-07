@@ -1,6 +1,7 @@
 window.nova_plugins.push({
    id: 'livechat-toggle-mode',
    title: '"Livechat" mode instead of "Top chat"',
+   desc: "Switches the live chat from 'Top chat' to the full 'Live chat' automatically",
    // 'title:zh': '',
    // 'title:ja': '',
    // 'title:ko': '',

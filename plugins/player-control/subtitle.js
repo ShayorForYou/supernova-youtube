@@ -13,6 +13,7 @@ window.nova_plugins.push({
    // 'title:zh': '双语字幕',
    id: 'subtitle',
    title: 'Custom subtitle',
+   desc: "Changes the look of subtitles",
    // 'title:zh': '',
    // 'title:ja': '',
    // 'title:ko': '',

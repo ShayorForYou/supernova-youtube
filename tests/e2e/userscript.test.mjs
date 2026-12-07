@@ -125,7 +125,7 @@ test('the settings page shows the plugins and saves the choice to the userscript
    assert.equal(await checkbox('pages-clear').isChecked(), false);
 
    await checkbox('pages-clear').check({ force: true });
-   await page.locator('#plugins').locator('xpath=..').locator('button[type=submit]').click();
+   await page.locator('.toolbar button[type=submit]').click();
    await page.waitForFunction(() => window.__gm.store.user_settings['pages-clear'] === true);
 
    const stored = await page.evaluate(() => window.__gm.store.user_settings);

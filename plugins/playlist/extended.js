@@ -1,6 +1,7 @@
 window.nova_plugins.push({
    id: 'playlist-extended',
    title: 'Playlist extended section',
+   desc: "Makes the playlist panel taller so more videos are visible",
    // 'title:zh': '播放列表扩展部分',
    // 'title:ja': 'プレイリスト拡張セクション',
    // 'title:ko': '',

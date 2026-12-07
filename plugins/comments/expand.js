@@ -1,6 +1,7 @@
 window.nova_plugins.push({
    id: 'comments-expand',
    title: 'Expand comments',
+   desc: "Opens long comments and replies in full without a click on 'Read more'",
    // 'title:zh': '展开评论',
    // 'title:ja': 'コメントを展開',
    // 'title:ko': '댓글 펼치기',

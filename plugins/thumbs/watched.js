@@ -5,6 +5,7 @@ window.nova_plugins.push({
    id: 'thumbs-watched',
    // title: 'Mark watched videos',
    title: 'Mark watched thumbnails',
+   desc: "Outlines the thumbnails of videos you have already opened",
    // 'title:zh': '标记您观看的缩略图',
    // 'title:ja': '視聴したサムネイルにマークを付ける',
    // 'title:ko': '본 썸네일 표시',

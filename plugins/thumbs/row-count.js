@@ -5,6 +5,7 @@
 window.nova_plugins.push({
    id: 'thumbs-grid-count',
    title: 'Thumbnails count in row',
+   desc: "Changes how many thumbnails fit in one row of the grid",
    // 'title:zh': '',
    // 'title:ja': '',
    // 'title:ko': '',

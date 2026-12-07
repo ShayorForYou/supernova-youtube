@@ -2,6 +2,7 @@
 window.nova_plugins.push({
    id: 'player-hotkeys-focused',
    title: 'Player shortcuts always active',
+   desc: "Keeps the player keyboard shortcuts working wherever the focus is on the page",
    // 'title:zh': '播放器热键始终处于活动状态',
    // 'title:ja': 'プレーヤーのホットキーは常にアクティブです',
    // 'title:ko': '플레이어 단축키는 항상 활성화되어 있습니다',

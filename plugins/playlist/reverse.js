@@ -5,6 +5,7 @@ window.nova_plugins.push({
    id: 'playlist-reverse',
    // title: 'Enable reverse playlist control',
    title: 'Add playlist reverse order button',
+   desc: "Adds a button that plays the playlist in reverse order",
    // 'title:zh': '添加按钮反向播放列表顺序',
    // 'title:ja': 'ボタンの逆プレイリストの順序を追加',
    // 'title:ko': '버튼 역 재생 목록 순서 추가',

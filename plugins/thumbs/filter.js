@@ -5,6 +5,7 @@
 window.nova_plugins.push({
    id: 'thumbs-hide',
    title: 'Thumbnails filter',
+   desc: "Hides kinds of videos you do not want in lists: Shorts, live streams, mixes, premieres, watched",
    // 'title:zh': '缩略图过滤',
    // 'title:ja': 'サムネイルのフィルタリング',
    // 'title:ko': '썸네일 필터링',

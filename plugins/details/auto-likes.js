@@ -2,6 +2,7 @@
 window.nova_plugins.push({
    id: 'auto-likes',
    title: 'Auto-like',
+   desc: "Likes a video automatically after you have watched a set share of it",
    // 'title:zh': '',
    // 'title:ja': '',
    // 'title:ko': '',

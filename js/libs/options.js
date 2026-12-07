@@ -200,7 +200,7 @@ const FormManager = {
       document.addEventListener('keydown', evt => {
          if (isSubmitting) return; // Prevent new submissions when use keydown
 
-         if (evt.ctrlKey && evt.code == 'KeyS') {
+         if ((evt.ctrlKey || evt.metaKey) && evt.code == 'KeyS') {
             isSubmitting = true;
             // Prevent the Save dialog to open
             evt.preventDefault();
@@ -211,7 +211,7 @@ const FormManager = {
          }
       });
       document.addEventListener('keyup', evt => {
-         if (evt.ctrlKey && evt.code == 'KeyS') isSubmitting = false;
+         if ((evt.ctrlKey || evt.metaKey) && evt.code == 'KeyS') isSubmitting = false;
       });
 
       // form unsave

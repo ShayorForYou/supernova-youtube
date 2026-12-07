@@ -4,6 +4,7 @@
 window.nova_plugins.push({
    id: 'move-to-sidebar',
    title: 'Move to sidebar',
+   desc: "Moves the video info, description or comments to the sidebar next to the player",
    // 'title:zh': '转移到侧边栏',
    // 'title:ja': 'サイドバーに転送',
    // 'title:ko': '',

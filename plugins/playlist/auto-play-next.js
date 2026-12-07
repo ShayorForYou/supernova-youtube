@@ -7,6 +7,7 @@
 window.nova_plugins.push({
    id: 'playlist-toggle-autoplay',
    title: 'Add playlist autoplay control button',
+   desc: "Adds a button that stops or allows automatic play of the next video in a playlist",
    // 'title:zh': '播放列表自动播放控制',
    // 'title:ja': 'プレイリストの自動再生コントロール',
    // 'title:ko': '재생 목록 자동 재생 제어',

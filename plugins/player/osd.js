@@ -2,6 +2,7 @@
 window.nova_plugins.push({
    id: 'player-indicator',
    title: 'Custom On-Screen Display (OSD)',
+   desc: "Shows an on-screen indicator for changes such as volume and playback speed",
    'title:zh': '替换默认指示器',
    'title:ja': 'デフォルトのインジケーターを置き換える',
    // 'title:ko': '기본 표시기 교체',

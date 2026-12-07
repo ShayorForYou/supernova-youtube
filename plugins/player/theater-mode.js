@@ -5,6 +5,7 @@
 window.nova_plugins.push({
    id: 'theater-mode',
    title: 'Auto wide player (Theater mode)',
+   desc: "Opens videos in theater mode automatically, or stretches the player to the full window",
    // 'title:zh': '播放器全模式',
    // 'title:ja': 'プレーヤーフル-モード付き',
    // 'title:ko': '플레이어 풀-위드 모드',

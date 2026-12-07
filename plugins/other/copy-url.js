@@ -2,6 +2,7 @@
 window.nova_plugins.push({
    id: 'copy-url',
    title: 'Copy URL to clipboard',
+   desc: "Copies the video link to the clipboard with a keyboard shortcut",
    // 'title:zh': '将 URL 复制到剪贴板',
    // 'title:ja': 'URLをクリップボードにコピー',
    // 'title:ko': '',

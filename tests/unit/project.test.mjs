@@ -56,6 +56,7 @@ test('every plugin registers itself with valid metadata', async () => {
       ids.set(plugin.id, file);
 
       assert.ok(plugin.title?.trim(), `${file}: title`);
+      assert.ok(plugin.desc?.trim(), `${file}: desc (shown on the settings page)`);
       assert.ok(plugin.run_on_pages?.trim(), `${file}: run_on_pages`);
       assert.ok(plugin.section?.trim(), `${file}: section`);
       assert.equal(typeof plugin._runtime, 'function', `${file}: _runtime`);

@@ -1,6 +1,7 @@
 window.nova_plugins.push({
    id: 'transcript',
    title: 'Show transcript',
+   desc: "Opens the transcript of the video automatically or adds a button for it",
    // 'title:zh': '',
    // 'title:ja': '',
    // 'title:ko': '',

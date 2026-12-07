@@ -1,6 +1,7 @@
 window.nova_plugins.push({
    id: 'thumbs-title-filter',
    title: 'Block thumbnails by title',
+   desc: "Hides videos whose title contains any of your blocked words",
    // 'title:zh': '按标题阻止缩略图',
    // 'title:ja': 'タイトルでサムネイルをブロックする',
    // 'title:ko': '제목으로 축소판 차단',

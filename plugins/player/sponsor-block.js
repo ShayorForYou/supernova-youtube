@@ -11,6 +11,7 @@
 window.nova_plugins.push({
    id: 'sponsor-block',
    title: 'SponsorBlock',
+   desc: "Skips sponsor segments, intros and other marked parts using the SponsorBlock database",
    // 'title:zh': '',
    // 'title:ja': '',
    // 'title:ko': '',

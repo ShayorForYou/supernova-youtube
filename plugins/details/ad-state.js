@@ -5,6 +5,7 @@
 window.nova_plugins.push({
    id: 'ad-state',
    title: 'Show Ads info',
+   desc: "Shows next to the title whether the video is sponsored and how many ads it has",
    // 'title:zh': '',
    // 'title:ja': '',
    // 'title:ko': '',
