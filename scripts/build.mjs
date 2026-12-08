@@ -163,9 +163,10 @@ async function buildUserscript(plugins, info) {
       .replaceAll('{{settingsPage}}', info.settingsPage);
    if (/\{\{\w+\}\}/.test(meta)) throw new Error('Userscript/meta.js has an unknown placeholder');
 
-   // The script manager injects the whole text into every frame: without comments it is a third of the size.
+   // The script manager injects the whole text into every frame: without comments it is less than a half of the size.
+   // Only comments are removed, the code is as it is written: script hosts (Greasy Fork) do not accept minified code.
    // The description of plugins stays: the settings page gets it from the installed script
-   const part = async file => slim(await read(file), { file });
+   const part = async file => slim(await read(file), { file, readable: true });
    const body = [
       await part('Userscript/compatibility.js'),
       `const BUILD_INFO = ${JSON.stringify({ settingsPage: info.settingsPage, issuesUrl: info.issuesUrl })};\n`,

@@ -4,6 +4,10 @@
 //     in memory with one byte per character instead of two
 //   - for the extension, the plugin description used only by the settings page (texts, options) is removed
 // Names and line breaks are kept: the code stays readable and stack traces keep function names.
+//
+// The userscript is made with "readable": only comments are removed. Indentation, empty lines between blocks and
+// the characters of strings stay as they are written. Greasy Fork requires it: "Code must not be obfuscated or
+// minified... with whitespace and variable names retained" (https://greasyfork.org/help/code-rules).
 
 import vm from 'node:vm';
 import * as acorn from 'acorn';
@@ -59,8 +63,9 @@ const escapeNonAscii = text => text.replace(/(\\*)([\u0080-\uffff])/g, (match, s
  * @param {string} src
  * @param {string} file - for error messages
  * @param {boolean} runtimeOnly - see "stripSettingsMeta"
+ * @param {boolean} readable - remove only comments, keep the layout of the code
  */
-export function slim(src, { file = 'script', runtimeOnly = false } = {}) {
+export function slim(src, { file = 'script', runtimeOnly = false, readable = false } = {}) {
    if (runtimeOnly) src = stripSettingsMeta(src, file);
 
    // a tagged template (String.raw`...`) sees the text as it is written: do not touch it
@@ -75,10 +80,11 @@ export function slim(src, { file = 'script', runtimeOnly = false } = {}) {
    for (const token of acorn.tokenizer(src, PARSE)) {
       // between two tokens there are only spaces and comments. A line break may end a statement: keep one
       const gap = src.slice(pos, token.start);
-      if (gap && out) out += gap.includes('\n') ? '\n' : ' ';
+      if (readable) out += layout(gap, Boolean(out));
+      else if (gap && out) out += gap.includes('\n') ? '\n' : ' ';
 
       const text = src.slice(token.start, token.end);
-      out += ([string, template, regexp].includes(token.type)
+      out += (!readable && [string, template, regexp].includes(token.type)
          && !rawText.some(([from, to]) => token.start >= from && token.end <= to))
          ? escapeNonAscii(text)
          : text;
@@ -88,6 +94,19 @@ export function slim(src, { file = 'script', runtimeOnly = false } = {}) {
 
    new vm.Script(`(function () {${out}})`, { filename: file }); // is still valid
    return out;
+}
+
+// The space between two tokens without its comments: the line break, one empty line if there was any, the indentation
+function layout(gap, isInside) {
+   const spaces = gap.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+   if (!isInside) return '';
+   if (!spaces.includes('\n')) return gap === spaces ? spaces : ' ';
+
+   // an empty line that was between comments is not kept: only one that separates code
+   const wasEmptyLine = /\n[ \t]*\n/.test(gap.replace(/\/\*[\s\S]*?\*\//g, '/**/').replace(/^[ \t]*\/\/[^\n]*\n/gm, ''));
+   // the indentation of the line, without the spaces around a comment that the line starts with
+   const lastLine = gap.replace(/\/\*[\s\S]*?\*\//g, found => found.includes('\n') ? '\n' : '\0').replace(/\/\/[^\n]*/g, '');
+   return (wasEmptyLine ? '\n\n' : '\n') + lastLine.slice(lastLine.lastIndexOf('\n') + 1).match(/^[ \t]*/)[0];
 }
 
 /** Description of plugins for the settings page: what they register, without the code. */

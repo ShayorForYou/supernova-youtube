@@ -70,6 +70,14 @@ To try a change, run `npm run build`, load `dist/extension` as an unpacked exten
 
 `npm run test:live` takes options: `--only=video-rate,thumbs-hide` (plugin ids), `--pages=watch,results,channel,home,playlist,embed`, `--audit` (list the selectors that found nothing), `--headed`, `--wait=15`, `--browser="/path/to/Brave Browser"` (another Chromium-based browser).
 
+### Greasy Fork
+
+The userscript can be posted to [Greasy Fork](https://greasyfork.org) as it is built. Its rules require code that is not minified, "with whitespace and variable names retained": the build removes only comments from the userscript and keeps the code as it is written.
+
+1. **Post a script**: paste `supernova.user.js` from the latest release. Greasy Fork replaces `@updateURL` and `@downloadURL` with its own.
+2. In **Additional info**, paste [docs/greasyfork.md](docs/greasyfork.md) (Markdown) and add [docs/settings.png](docs/settings.png) as a screenshot.
+3. In the **Admin** tab of the script, set **Sync** to `https://github.com/ShayorForYou/supernova-youtube/releases/latest/download/supernova.user.js`, automatic. Every release then reaches Greasy Fork by itself.
+
 ### Where things are
 
 - [plugins/](plugins) - the plugins. Each file registers one plugin: its id, the pages it runs on, the code and its options.

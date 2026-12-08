@@ -99,6 +99,29 @@ test('a slimmed script is the same program', async () => {
       assert.deepEqual(tokens(slimmed), tokens(src), file);
       assert.ok(!/[^\x20-\x7e\n\t]/.test(slimmed), `${file}: only ASCII`);
       acorn.parse(slimmed, { ...parse, onComment: () => assert.fail(`${file}: a comment is left`) });
+
+      // The userscript: only comments are removed (script hosts do not accept minified code).
+      // Every line of code is as it is written, with its indentation
+      const readable = slim(src, { file, readable: true });
+      assert.deepEqual(tokens(readable), tokens(src), file + ' (readable)');
+      acorn.parse(readable, { ...parse, onComment: () => assert.fail(`${file}: a comment is left (readable)`) });
+
+      // every line is a line of the source, in the same order and with the same indentation,
+      // that at most lost a comment
+      const indent = line => line.match(/^\s*/)[0];
+      const code = line => line.replace(/\/\*.*?\*\//g, ' ').trim().replace(/\s+/g, ' ');
+      const sourceLines = src.split('\n');
+      let at = 0;
+      const changed = readable.split('\n').filter(line => {
+         if (!line.trim()) return false;
+         const found = sourceLines.findIndex((sourceLine, idx) => idx >= at
+            && indent(sourceLine) === indent(line) && code(sourceLine).startsWith(code(line)));
+         if (found === -1) return true;
+         at = found + 1;
+         return false;
+      });
+      assert.deepEqual(changed, [], `${file}: lines that are not in the source`);
+      assert.ok(!/\n{3,}/.test(readable), `${file}: empty lines in a row`);
    }
 });
 
