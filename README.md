@@ -12,7 +12,7 @@ Supernova continues [Nova YouTube](https://github.com/raingart/Nova-YouTube-exte
 
 - **Works in current Chrome.** The extension is rewritten for Manifest V3 (Chrome 111 or newer).
 - **Fixed for today's YouTube.** Thumbnail filters, title and channel blocking, the compact header and other plugins are updated for the current page markup. About a hundred code errors found by the linter are fixed.
-- **New settings page.** All plugins on one screen, in columns by part of the page, one line each, as in Nova. A note says what a plugin or option does when the pointer rests on it; "Details" writes it under every title. Search, an "enabled" filter, light and dark themes, full keyboard and screen reader support.
+- **New settings page.** All plugins on one screen, in columns by part of the page, one line each, as in Nova. A note says what a plugin or option does when the pointer rests on its title; "Details" writes it under every title. Search, an "enabled" filter, light and dark themes, full keyboard and screen reader support.
 - **Light on the page.** Only the plugins you turned on are loaded into a YouTube page; with none on, nothing is. The build removes comments and everything only the settings page needs, which leaves less than a third of the code. Plugins that wait for parts of the page share one observer instead of one each.
 - **No third-party services.** No remote switch, no shared API keys, no external error form. Plugins that need the YouTube Data API use your own key.
 - **Built and tested automatically.** Every release is linted, built and run in a browser by GitHub Actions before it is published.

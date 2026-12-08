@@ -965,13 +965,22 @@ input[type=search]:placeholder-shown + #search_clear {
    transition: opacity .12s, visibility 0s .12s;
 }
 
-.item:has(> :is(.info, .opt):hover) > .info > .desc,
+/* A note belongs to the text of the title, not to the whole row: it is not shown while the pointer
+   is on the field, and it does not stay because a field that was clicked keeps the focus.
+   From the keyboard it is shown for switches only: a text field or a list is being typed in or chosen from */
+.item > .info > label:hover ~ .desc,
 .item:has(> .opt > input:focus-visible) > .info > .desc,
-.item > ul > li:hover > .label > .hint,
-.item > ul > li:has(> :focus-visible) > .label > .hint {
+.item > ul > li > .label > label:hover ~ .hint,
+.item > ul > li:has(> input[type=checkbox]:focus-visible) > .label > .hint {
    opacity: 1;
    visibility: visible;
    transition-delay: .45s;
+}
+
+/* a list or a text area is under its label: the note goes above, not over the field */
+.item > ul > li:has(> :is(textarea, select[multiple])) > .label > .hint {
+   top: auto;
+   bottom: calc(100% + 6px);
 }
 
 body.details :is(.desc, .hint) {
