@@ -1,12 +1,16 @@
 /* global PAGE_SCRIPTS -- js/plugins-index.js */
-// Service worker (Manifest V3)
-importScripts(
-   '/js/libs/browser-support.js', '/js/libs/storage.js', '/js/libs/settings-migration.js', '/js/plugins-index.js',
-);
+// Background script (Manifest V3). A service worker in Chromium. In Firefox, which has no service workers
+// for extensions, a background page that is unloaded when idle: there the manifest lists these scripts
+// (see "buildFirefoxManifest" in scripts/build.mjs)
+if (typeof importScripts == 'function') {
+   importScripts(
+      '/js/libs/browser-support.js', '/js/libs/storage.js', '/js/libs/settings-migration.js', '/js/plugins-index.js',
+   );
+}
 
 // The scripts of the page (MAIN world) are not listed in manifest.json. Only the enabled plugins are loaded into
 // YouTube pages: a plugin that is off costs nothing. The browser keeps this registration between sessions,
-// but not when the extension is updated. It is checked every time the service worker starts and when the settings change.
+// but not when the extension is updated. It is checked every time the background script starts and when the settings change.
 const PAGE_SCRIPT_ID = 'page';
 
 let syncQueue = Promise.resolve();

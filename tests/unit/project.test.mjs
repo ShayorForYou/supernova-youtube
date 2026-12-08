@@ -4,7 +4,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import vm from 'node:vm';
 import * as acorn from 'acorn';
-import { PAGE_SCRIPTS_INDEX, ROOT, buildManifest, buildPageScriptsIndex, getPluginList, mainWorldScripts } from '../../scripts/build.mjs';
+import { PAGE_SCRIPTS_INDEX, ROOT, buildFirefoxManifest, buildManifest, buildPageScriptsIndex, getBuildInfo, getPluginList, mainWorldScripts } from '../../scripts/build.mjs';
 import { RUNTIME_KEYS, pluginsMeta, slim } from '../../scripts/slim.mjs';
 
 const
@@ -27,6 +27,30 @@ test('manifest.json and the index of plugins are in sync with package.json and t
    assert.deepEqual([...index.head, ...Object.values(index.plugins), ...index.tail], mainWorldScripts(plugins));
    assert.ok(manifest.content_scripts.every(script => !script.world));
    assert.deepEqual(manifest.host_permissions, manifest.content_scripts[0].matches);
+});
+
+test('the manifest for Firefox has a background page with the scripts that the service worker imports', async () => {
+   const chromium = JSON.parse(await buildManifest());
+   const firefox = JSON.parse(buildFirefoxManifest(JSON.stringify(chromium), await getBuildInfo()));
+
+   // Firefox does not run service workers of extensions
+   assert.equal(firefox.background.service_worker, undefined);
+   assert.equal(firefox.background.scripts.at(-1), chromium.background.service_worker);
+
+   const background = await readText(chromium.background.service_worker);
+   const imported = background.match(/importScripts\(([\s\S]*?)\);/)[1].match(/'[^']+'/g).map(file => file.slice(2, -1));
+   assert.deepEqual(firefox.background.scripts.slice(0, -1), imported);
+   // in Firefox "importScripts" does not exist
+   assert.match(background, /if \(typeof importScripts == 'function'\)/);
+
+   assert.match(firefox.browser_specific_settings.gecko.id, /^[\w.-]+@[\w.-]+$/);
+   assert.deepEqual(firefox.browser_specific_settings.gecko.data_collection_permissions, { required: ['none'] });
+   assert.equal(firefox.minimum_chrome_version, undefined);
+
+   // everything else is the same extension
+   for (const key of ['version', 'permissions', 'host_permissions', 'content_scripts', 'options_ui', 'action']) {
+      assert.deepEqual(firefox[key], chromium[key], key);
+   }
 });
 
 test('every file of the manifest exists', async () => {

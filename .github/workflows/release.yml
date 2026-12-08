@@ -61,6 +61,7 @@ jobs:
           cp "dist/supernova-youtube-v$VERSION.zip" release/
           # the same file under a name without version: for the link ".../releases/latest/download/supernova-youtube.zip"
           cp "dist/supernova-youtube-v$VERSION.zip" release/supernova-youtube.zip
+          cp "dist/supernova-youtube-firefox-v$VERSION.zip" release/
           cp dist/supernova.user.js dist/supernova.meta.js release/
 
       - uses: actions/upload-artifact@v5

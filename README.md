@@ -2,7 +2,7 @@
 
 More than 90 small, optional tweaks for YouTube: playback speed and volume on the mouse wheel, default quality, thumbnail and channel filters, comment tools, extra player buttons, a cleaner page. Everything is off until you turn it on.
 
-Available as a Chrome extension and as a userscript for Tampermonkey.
+Available as an extension for Chrome and Firefox and as a userscript for Tampermonkey.
 
 ![The settings page](docs/settings.png)
 
@@ -45,7 +45,14 @@ Works the same way in Edge, Brave, Vivaldi and other Chromium browsers.
 
 Tampermonkey updates the script from the latest release by itself. To move or back up your settings, open the settings page and use **Other → Import / Export**. The file is the same as the one of the extension.
 
-Firefox: use the userscript. The extension is built for Chromium only.
+### Firefox extension
+
+Needs Firefox 140 or newer. Firefox installs for good only extensions signed by Mozilla, and this one is not in its store yet. Until then, use the userscript in Firefox, or load the extension for one session:
+
+1. Download `supernova-youtube-firefox-v<version>.zip` from the [latest release](https://github.com/ShayorForYou/supernova-youtube/releases/latest).
+2. Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on** and choose the zip.
+
+Firefox removes a temporary add-on when it closes. The Firefox build is the same extension with another `manifest.json`: `npm run build` makes it in `dist/firefox/`.
 
 ## Development
 
@@ -77,6 +84,15 @@ The userscript can be posted to [Greasy Fork](https://greasyfork.org) as it is b
 1. **Post a script**: paste `supernova.user.js` from the latest release. Greasy Fork replaces `@updateURL` and `@downloadURL` with its own.
 2. In **Additional info**, paste [docs/greasyfork.md](docs/greasyfork.md) (Markdown) and add [docs/settings.png](docs/settings.png) as a screenshot.
 3. In the **Admin** tab of the script, set **Sync** to `https://github.com/ShayorForYou/supernova-youtube/releases/latest/download/supernova.user.js`, automatic. Every release then reaches Greasy Fork by itself.
+
+### Firefox Add-ons
+
+1. Sign in at [addons.mozilla.org/developers](https://addons.mozilla.org/developers/) and choose **Submit a New Add-on**, **On this site**.
+2. Upload `supernova-youtube-firefox-v<version>.zip` from the release. For compatibility leave only **Firefox**: the add-on is not tested on Android.
+3. To the question about source code answer **Yes** and upload **Source code (zip)** of the same release.
+4. Fill in the listing and the notes to reviewer from [docs/firefox-addon.md](docs/firefox-addon.md).
+
+A new version: **Upload New Version** on the page of the add-on, with the same two files.
 
 ### Where things are
 

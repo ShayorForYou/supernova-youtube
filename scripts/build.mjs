@@ -1,6 +1,8 @@
 // Builds everything that can be installed:
 //   dist/extension/                        unpacked extension ("Load unpacked")
-//   dist/supernova-youtube-v*.zip     the same, zipped
+//   dist/supernova-youtube-v*.zip          the same, zipped
+//   dist/firefox/                          the extension for Firefox ("Load Temporary Add-on")
+//   dist/supernova-youtube-firefox-v*.zip  the same, zipped
 //   dist/supernova.user.js                 userscript (Tampermonkey, Violentmonkey)
 //   dist/pages/                            settings page of the userscript (GitHub Pages)
 //
@@ -49,6 +51,8 @@ export async function getBuildInfo() {
       homepage: `https://github.com/${repo}`,
       issuesUrl: `https://github.com/${repo}/issues/new`,
       settingsPage,
+      // the id of the extension in Firefox. Must never change: an update with another id is another extension
+      firefoxId: `${name}@${owner}`.toLowerCase(),
    };
 }
 
@@ -98,6 +102,33 @@ export async function buildManifest() {
    return JSON.stringify(manifest, null, 3) + '\n';
 }
 
+/** The scripts that js/background.js imports as a service worker. Firefox loads them from its manifest */
+const BACKGROUND_SCRIPTS = [
+   'js/libs/browser-support.js', 'js/libs/storage.js', 'js/libs/settings-migration.js', PAGE_SCRIPTS_INDEX, 'js/background.js',
+];
+// "scripting" with "world: MAIN", which loads the plugins into the page, is in Firefox since 128.
+// "data_collection_permissions", which the store of Firefox requires, since 140 (142 on Android)
+const FIREFOX_MIN_VERSION = '140.0', FIREFOX_ANDROID_MIN_VERSION = '142.0';
+
+/** The manifest of the Firefox build: the same extension with what Firefox asks for. */
+export function buildFirefoxManifest(manifestText, info) {
+   const manifest = JSON.parse(manifestText);
+
+   delete manifest.minimum_chrome_version;
+   manifest.background = { scripts: BACKGROUND_SCRIPTS };
+   manifest.browser_specific_settings = {
+      gecko: {
+         id: info.firefoxId,
+         strict_min_version: FIREFOX_MIN_VERSION,
+         // nothing is collected: the settings stay in the browser
+         data_collection_permissions: { required: ['none'] },
+      },
+      gecko_android: { strict_min_version: FIREFOX_ANDROID_MIN_VERSION },
+   };
+
+   return JSON.stringify(manifest, null, 3) + '\n';
+}
+
 async function listFiles(dir, base = dir) {
    const result = [];
    for (const entry of await readdir(dir, { withFileTypes: true })) {
@@ -140,19 +171,29 @@ async function buildExtension(manifestText, plugins, info) {
          .map(file => `${dir}/${file}`));
    }
 
-   const outDir = path.join(DIST, 'extension');
-   const zipEntries = {};
-   for (const file of [...new Set(files)].sort()) {
-      const content = (file in generated) ? Buffer.from(generated[file]) : await readFile(path.join(ROOT, file));
-      await mkdir(path.dirname(path.join(outDir, file)), { recursive: true });
-      await writeFile(path.join(outDir, file), content);
-      // fixed date: the same input gives the same archive
-      zipEntries[file] = [new Uint8Array(content), { mtime: new Date(2020, 0, 1) }];
-   }
+   const fileList = [...new Set(files)].sort();
 
-   const zipName = `supernova-youtube-v${info.version}.zip`;
-   await writeFile(path.join(DIST, zipName), zipSync(zipEntries, { level: 9 }));
-   return { zipName, count: Object.keys(zipEntries).length };
+   // the same files for both browsers, only the manifest differs
+   const pack = async (dirName, zipName, manifest) => {
+      const outDir = path.join(DIST, dirName);
+      const zipEntries = {};
+      for (const file of fileList) {
+         const content = (file == 'manifest.json') ? Buffer.from(manifest)
+            : (file in generated) ? Buffer.from(generated[file]) : await readFile(path.join(ROOT, file));
+         await mkdir(path.dirname(path.join(outDir, file)), { recursive: true });
+         await writeFile(path.join(outDir, file), content);
+         // fixed date: the same input gives the same archive
+         zipEntries[file] = [new Uint8Array(content), { mtime: new Date(2020, 0, 1) }];
+      }
+      await writeFile(path.join(DIST, zipName), zipSync(zipEntries, { level: 9 }));
+      return zipName;
+   };
+
+   return {
+      zipName: await pack('extension', `supernova-youtube-v${info.version}.zip`, manifestText),
+      firefoxZipName: await pack('firefox', `supernova-youtube-firefox-v${info.version}.zip`, buildFirefoxManifest(manifestText, info)),
+      count: fileList.length,
+   };
 }
 
 async function buildUserscript(plugins, info) {
@@ -250,13 +291,14 @@ async function main() {
    await rm(DIST, { recursive: true, force: true });
    await mkdir(DIST, { recursive: true });
 
-   const { zipName, count } = await buildExtension(manifestText, plugins, info);
+   const { zipName, firefoxZipName, count } = await buildExtension(manifestText, plugins, info);
    await buildUserscript(plugins, info);
    await buildSettingsPage(info);
 
    console.log(`v${info.version}, ${plugins.length} plugins, repository ${info.repo}`);
    console.log(`  dist/extension/ (${count} files)`);
    console.log(`  dist/${zipName}`);
+   console.log(`  dist/firefox/, dist/${firefoxZipName}`);
    console.log('  dist/supernova.user.js');
    console.log(`  dist/pages/ => ${info.settingsPage}`);
 }
