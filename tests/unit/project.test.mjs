@@ -3,7 +3,9 @@ import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
 import vm from 'node:vm';
-import { ROOT, buildManifest, getPluginList, mainWorldScripts } from '../../scripts/build.mjs';
+import * as acorn from 'acorn';
+import { PAGE_SCRIPTS_INDEX, ROOT, buildManifest, buildPageScriptsIndex, getPluginList, mainWorldScripts } from '../../scripts/build.mjs';
+import { RUNTIME_KEYS, pluginsMeta, slim } from '../../scripts/slim.mjs';
 
 const
    // a checkout on Windows may have CRLF
@@ -13,11 +15,18 @@ const
    manifest = await readJson('manifest.json'),
    pkg = await readJson('package.json');
 
-test('manifest.json is in sync with package.json and the plugin list ("npm run sync")', async () => {
+test('manifest.json and the index of plugins are in sync with package.json and the plugin list ("npm run sync")', async () => {
    assert.equal(await readText('manifest.json'), await buildManifest());
    assert.equal(manifest.version, pkg.version);
    assert.equal(manifest.manifest_version, 3);
-   assert.deepEqual(manifest.content_scripts.find(script => script.world == 'MAIN').js, mainWorldScripts(plugins));
+
+   // the scripts of the page are registered by the service worker from this index
+   const indexText = await readText(PAGE_SCRIPTS_INDEX);
+   assert.equal(indexText, await buildPageScriptsIndex());
+   const index = vm.runInNewContext(indexText + '\n;PAGE_SCRIPTS;');
+   assert.deepEqual([...index.head, ...Object.values(index.plugins), ...index.tail], mainWorldScripts(plugins));
+   assert.ok(manifest.content_scripts.every(script => !script.world));
+   assert.deepEqual(manifest.host_permissions, manifest.content_scripts[0].matches);
 });
 
 test('every file of the manifest exists', async () => {
@@ -27,6 +36,7 @@ test('every file of the manifest exists', async () => {
       manifest.options_ui.page,
       ...Object.values(manifest.icons),
       ...manifest.content_scripts.flatMap(script => script.js),
+      ...mainWorldScripts(plugins),
    ];
    for (const file of files) {
       await assert.doesNotReject(readFile(path.join(ROOT, file.split('?')[0])), file);
@@ -68,6 +78,53 @@ test('every plugin registers itself with valid metadata', async () => {
          optionNames.set(name, file);
       }
    }
+});
+
+test('a slimmed script is the same program', async () => {
+   const
+      parse = { ecmaVersion: 'latest', allowReturnOutsideFunction: true },
+      // a regular expression is compared with its characters escaped the same way
+      escaped = text => text.replace(/[\u0080-￿]/g, char => '\\u' + char.charCodeAt(0).toString(16).padStart(4, '0')),
+      tokens = src => [...acorn.tokenizer(src, parse)].map(({ type, value }) =>
+         type.label + ' ' + (value?.pattern !== undefined ? escaped(`/${value.pattern}/${value.flags}`) : JSON.stringify(value))),
+      files = [
+         ...mainWorldScripts(plugins),
+         'js/libs/settings-migration.js', 'Userscript/compatibility.js', 'Userscript/user.js',
+      ];
+
+   for (const file of files) {
+      const src = await readText(file), slimmed = slim(src, { file });
+
+      // the same tokens (cooked values of strings) in the same order: only comments and spaces are gone
+      assert.deepEqual(tokens(slimmed), tokens(src), file);
+      assert.ok(!/[^\x20-\x7e\n\t]/.test(slimmed), `${file}: only ASCII`);
+      acorn.parse(slimmed, { ...parse, onComment: () => assert.fail(`${file}: a comment is left`) });
+   }
+});
+
+test('the plugin without its description for the settings page still registers and runs', async () => {
+   for (const file of plugins) {
+      const
+         src = await readText('plugins/' + file),
+         run = code => {
+            const window = { nova_plugins: [] };
+            vm.runInNewContext(code, { window }, { filename: file });
+            return window.nova_plugins[0];
+         },
+         full = run(src),
+         runtime = run(slim(src, { file, runtimeOnly: true }));
+
+      assert.deepEqual(Object.keys(runtime), Object.keys(full).filter(key => RUNTIME_KEYS.includes(key)), file);
+      for (const key of Object.keys(runtime)) {
+         if (key != '_runtime') assert.deepEqual(runtime[key], full[key], `${file}: ${key}`);
+      }
+      assert.equal(typeof runtime._runtime, 'function', file);
+   }
+
+   // the settings page gets the rest
+   const meta = pluginsMeta(await Promise.all(plugins.map(async file => ({ file, src: await readText('plugins/' + file) }))));
+   assert.equal(meta.length, plugins.length);
+   assert.ok(meta.every(plugin => plugin.id && plugin.title && plugin.desc && plugin.section && !('_runtime' in plugin)));
 });
 
 test('locales are valid and have the messages the manifest needs', async () => {

@@ -12,7 +12,8 @@ Supernova continues [Nova YouTube](https://github.com/raingart/Nova-YouTube-exte
 
 - **Works in current Chrome.** The extension is rewritten for Manifest V3 (Chrome 111 or newer).
 - **Fixed for today's YouTube.** Thumbnail filters, title and channel blocking, the compact header and other plugins are updated for the current page markup. About a hundred code errors found by the linter are fixed.
-- **New settings page.** Every plugin and option says what it does. A list of sections shows where you are and how many plugins are on in each. Search, an "enabled only" filter, light and dark themes, full keyboard and screen reader support.
+- **New settings page.** All plugins on one screen, in columns by part of the page, one line each, as in Nova. A note says what a plugin or option does when the pointer rests on it; "Details" writes it under every title. Search, an "enabled" filter, light and dark themes, full keyboard and screen reader support.
+- **Light on the page.** Only the plugins you turned on are loaded into a YouTube page; with none on, nothing is. The build removes comments and everything only the settings page needs, which leaves less than a third of the code. Plugins that wait for parts of the page share one observer instead of one each.
 - **No third-party services.** No remote switch, no shared API keys, no external error form. Plugins that need the YouTube Data API use your own key.
 - **Built and tested automatically.** Every release is linted, built and run in a browser by GitHub Actions before it is published.
 
@@ -29,6 +30,10 @@ Pick one. Do not enable both at once.
 
 To update, replace the contents of the folder with the new release and press the reload button of the extension on `chrome://extensions`. Settings are kept.
 
+Later the settings open from the spark button in the top bar of YouTube, next to your account buttons, or from the icon of the extension in the browser toolbar. The button can be hidden in **Other → Hide the Supernova button**.
+
+The extension asks to read and change data on youtube.com: it loads the plugins you enabled into YouTube pages, and nothing else.
+
 Works the same way in Edge, Brave, Vivaldi and other Chromium browsers.
 
 ### Userscript (Tampermonkey)
@@ -36,7 +41,7 @@ Works the same way in Edge, Brave, Vivaldi and other Chromium browsers.
 1. Install [Tampermonkey](https://www.tampermonkey.net/).
 2. In Chrome, open `chrome://extensions`, open the details of Tampermonkey and turn on **Allow User Scripts** (in older versions of Chrome: **Developer mode**). Without it Chrome does not run userscripts.
 3. Open [supernova.user.js](https://github.com/ShayorForYou/supernova-youtube/releases/latest/download/supernova.user.js). Tampermonkey offers to install it.
-4. Open YouTube, click the Tampermonkey icon and choose **Supernova for YouTube → Settings**. Enable the plugins you want and press **Save**. Reload YouTube.
+4. Open YouTube and click the spark button in its top bar, or click the Tampermonkey icon and choose **Supernova for YouTube → Settings**. Enable the plugins you want and press **Save**. Reload YouTube.
 
 Tampermonkey updates the script from the latest release by itself. The same menu has **Export settings** and **Import settings**.
 
@@ -55,7 +60,7 @@ npm run check      # lint + build + unit tests + end-to-end tests
 | Command | What it does |
 | --- | --- |
 | `npm run build` | Builds everything to `dist/` |
-| `npm run sync` | Updates `manifest.json` from `package.json` (version) and `js/plugins.js` (plugin list) |
+| `npm run sync` | Updates `manifest.json` from `package.json` (version) and `js/plugins-index.js` from `js/plugins.js` (plugin list) |
 | `npm run lint` | ESLint |
 | `npm test` | Unit tests: settings migration, manifest, plugin metadata, locales |
 | `npm run test:e2e` | The built extension and userscript in Chromium against a local stand-in for YouTube. No network. First run: `npx playwright install chromium` |
@@ -63,7 +68,7 @@ npm run check      # lint + build + unit tests + end-to-end tests
 
 To try a change, run `npm run build`, load `dist/extension` as an unpacked extension and press its reload button after every build.
 
-`npm run test:live` takes options: `--only=video-rate,thumbs-hide` (plugin ids), `--pages=watch,results,channel,home,playlist,embed`, `--audit` (list the selectors that found nothing), `--headed`, `--wait=15`.
+`npm run test:live` takes options: `--only=video-rate,thumbs-hide` (plugin ids), `--pages=watch,results,channel,home,playlist,embed`, `--audit` (list the selectors that found nothing), `--headed`, `--wait=15`, `--browser="/path/to/Brave Browser"` (another Chromium-based browser).
 
 ### Where things are
 
@@ -71,10 +76,12 @@ To try a change, run `npm run build`, load `dist/extension` as an unpacked exten
 - [plugins/NOVA.js](plugins/NOVA.js) - the library the plugins share.
 - [js/plugins.js](js/plugins.js) - the list of plugins and the code that runs them. Add a new plugin file to the list here; `manifest.json` and the userscript follow on build.
 - [js/main.js](js/main.js) - starts the plugins in the page. [js/bridge.js](js/bridge.js) passes the settings to it from the extension storage.
-- [js/background.js](js/background.js) - the service worker: first-run page and migration of settings on update.
+- [js/background.js](js/background.js) - the service worker: first-run page, migration of settings on update, and it registers the page scripts of the enabled plugins (they are not listed in `manifest.json`). It finds them in [js/plugins-index.js](js/plugins-index.js), which `npm run sync` makes.
+- [js/libs/settings-button.js](js/libs/settings-button.js) - the button in the top bar of YouTube that opens the settings. The same for the extension and the userscript.
+- [icons/icon.svg](icons/icon.svg) - the logo. The PNG files and the favicon are rendered from it.
 - [js/optionsBilder.js](js/optionsBilder.js) - builds the settings form from the plugins. [html/options.html](html/options.html) is the settings page of the extension.
 - [Userscript/](Userscript) - the parts that exist only in the userscript: the header, the entry point and the script of its settings page.
-- [scripts/build.mjs](scripts/build.mjs) - the build.
+- [scripts/build.mjs](scripts/build.mjs) - the build. [scripts/slim.mjs](scripts/slim.mjs) makes the scripts of the page small: in `dist/extension` they have no comments and no texts and options of plugins, which go to `js/plugins-meta.js` for the settings page. The source folder still works as an unpacked extension, with every file as it is.
 - [tests/](tests) - the tests.
 
 A new plugin starts from [plugins/plugin_example.js](plugins/plugin_example.js).

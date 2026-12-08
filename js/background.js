@@ -1,5 +1,61 @@
+/* global PAGE_SCRIPTS -- js/plugins-index.js */
 // Service worker (Manifest V3)
-importScripts('/js/libs/browser-support.js', '/js/libs/storage.js', '/js/libs/settings-migration.js');
+importScripts(
+   '/js/libs/browser-support.js', '/js/libs/storage.js', '/js/libs/settings-migration.js', '/js/plugins-index.js',
+);
+
+// The scripts of the page (MAIN world) are not listed in manifest.json. Only the enabled plugins are loaded into
+// YouTube pages: a plugin that is off costs nothing. The browser keeps this registration between sessions,
+// but not when the extension is updated. It is checked every time the service worker starts and when the settings change.
+const PAGE_SCRIPT_ID = 'page';
+
+let syncQueue = Promise.resolve();
+
+// one at a time: two registrations with the same id fail
+function syncPageScripts() {
+   return syncQueue = syncQueue
+      .then(() => new Promise(resolve => Storage.getParams(resolve, storageMethod)))
+      .then(registerPageScripts)
+      .catch(err => console.error('page scripts are not registered:', err));
+}
+
+async function registerPageScripts(settings) {
+   const
+      // as "Plugins.run" (js/plugins.js) decides: the setting exists
+      enabled = Object.keys(PAGE_SCRIPTS.plugins).filter(id => Object.hasOwn(settings, id)),
+      [current] = await browser.scripting.getRegisteredContentScripts({ ids: [PAGE_SCRIPT_ID] });
+
+   if (!enabled.length) {
+      if (current) await browser.scripting.unregisterContentScripts({ ids: [PAGE_SCRIPT_ID] });
+      return;
+   }
+
+   const
+      // the same pages as the bridge (js/bridge.js) that gives the settings to these scripts
+      { matches, exclude_matches } = browser.runtime.getManifest().content_scripts[0],
+      script = {
+         id: PAGE_SCRIPT_ID,
+         js: [...PAGE_SCRIPTS.head, ...enabled.map(id => PAGE_SCRIPTS.plugins[id]), ...PAGE_SCRIPTS.tail],
+         matches,
+         excludeMatches: exclude_matches,
+         runAt: 'document_start',
+         allFrames: true,
+         world: 'MAIN',
+         persistAcrossSessions: true,
+      };
+
+   if (!current) return browser.scripting.registerContentScripts([script]);
+   if (current.js.join() !== script.js.join()) return browser.scripting.updateContentScripts([script]);
+}
+
+browser.storage.onChanged.addListener(syncPageScripts);
+
+// the button in the top bar of YouTube (js/libs/settings-button.js)
+browser.runtime.onMessage.addListener(message => {
+   if (message?.action == 'open-options') browser.runtime.openOptionsPage();
+});
+
+syncPageScripts();
 
 browser.runtime.onInstalled.addListener(details => {
    const manifest = browser.runtime.getManifest();
@@ -14,12 +70,14 @@ browser.runtime.onInstalled.addListener(details => {
 
          case 'update': {
             const { settings: migrated, renamed } = SettingsMigration.apply(settings);
-            if (!renamed.length) break;
-
-            renamed.forEach(([oldKey, newKey]) => console.log('store key rename:', oldKey, '=>', newKey));
-            await Storage.setParams(migrated, storageMethod);
+            if (renamed.length) {
+               renamed.forEach(([oldKey, newKey]) => console.log('store key rename:', oldKey, '=>', newKey));
+               await Storage.setParams(migrated, storageMethod);
+            }
             break;
          }
       }
+      // the update removed the registration
+      syncPageScripts();
    }, storageMethod);
 });

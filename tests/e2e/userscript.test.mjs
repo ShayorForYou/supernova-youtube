@@ -93,6 +93,7 @@ test('on YouTube the enabled plugin runs', async () => {
    assert.equal(state.registered, plugins.length);
    assert.deepEqual(state.started, [ENABLED]);
    assert.deepEqual(state.menu, ['Settings', 'Import settings', 'Export settings']);
+   assert.equal(await page.locator('#masthead #end > #nova_settings_button').getAttribute('href'), info.settingsPage);
    assert.deepEqual(log.errors, []);
    await context.close();
 });

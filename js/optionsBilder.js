@@ -34,7 +34,7 @@ const Opt = {
       const isValid = plugin?.id // required
          && plugin.title
          && plugin.run_on_pages?.split(',').length
-         && plugin._runtime && typeof plugin._runtime === 'function'
+         // "_runtime" is not checked: the page gets the description of plugins without their code
          // optional
          && (!plugin.section || plugin.section?.split(' ').length === 1)
          && (!plugin.restart_on_location_change || 'boolean' === typeof plugin.restart_on_location_change)
@@ -51,7 +51,6 @@ const Opt = {
             opt_api_key_warn: 'boolean' === typeof plugin.opt_api_key_warn || undefined,
             desc: 'string' === typeof plugin.desc || undefined,
             options: 'object' === typeof plugin.options || undefined,
-            _runtime: 'function' === typeof plugin._runtime,
          });
       }
       return isValid;
@@ -336,24 +335,35 @@ const Opt = {
       const
          form = document.body.querySelector('form'),
          container = document.body.querySelector(this.UI.pluginsContainer),
-         groups = [...container.querySelectorAll('.group')],
-         nav = document.body.querySelector('.sections'),
-         navLink = section => nav.querySelector(`a[data-section="${section}"]`),
          searchInput = form.querySelector('input[type=search]'),
          enabledOnly = document.getElementById('filter_enabled'),
+         showDetails = document.getElementById('show_details'),
          emptyState = container.querySelector('.empty-state'),
          saveStatus = document.getElementById('save_status'),
-         isEnabled = item => item.querySelector(':scope > .opt > input').checked,
-         itemText = new Map(); // item => text to search in
+         enabledTotal = document.getElementById('enabled_total'),
+         DETAILS_KEY = 'nova-details',
+         // read once: the page is not queried again on every keystroke
+         groups = [...container.querySelectorAll('.group')].map(el => ({
+            el,
+            section: el.dataset.section,
+            toggle: el.querySelector('h2 > button'),
+            count: el.querySelector('.count'),
+            items: [...el.querySelectorAll('li.item')].map(item => {
+               const label = item.querySelector(':scope > .info > label');
+               return {
+                  el: item,
+                  label,
+                  title: label.textContent,
+                  text: item.textContent.toLowerCase(), // to search in
+                  input: item.querySelector(':scope > .opt > input'),
+               };
+            }),
+         }));
 
       let tabId;
       if (tabId = new URLSearchParams(location.search).get('tabs')) Opt.openTab(tabId);
 
       document.documentElement.lang = this.lang_code;
-
-      groups.forEach(group => group.querySelectorAll('li.item').forEach(item => {
-         itemText.set(item, item.textContent.toLowerCase());
-      }));
 
       // search and "enabled only"
       const applyFilter = () => {
@@ -362,95 +372,81 @@ const Opt = {
 
          groups.forEach(group => {
             let visible = 0;
-            group.querySelectorAll('li.item').forEach(item => {
-               const isFound = (!keyword || itemText.get(item).includes(keyword))
-                  && (!enabledOnly.checked || isEnabled(item));
+            group.items.forEach(item => {
+               const isFound = (!keyword || item.text.includes(keyword))
+                  && (!enabledOnly.checked || item.input.checked);
 
-               item.hidden = !isFound;
+               item.el.hidden = !isFound;
                if (isFound) visible++;
-               highlight(item.querySelector(':scope > .info > label'), keyword);
+               highlight(item, isFound ? keyword : '');
             });
             // a section without plugins to show
-            group.hidden = !visible;
-            navLink(group.dataset.section)?.parentElement.toggleAttribute('hidden', !visible);
+            group.el.hidden = !visible;
             shown += visible;
          });
          emptyState.hidden = Boolean(shown);
       };
 
-      function highlight(label, keyword) {
-         const title = label.dataset.title ??= label.textContent;
-         const idx = keyword ? title.toLowerCase().indexOf(keyword) : -1;
+      function highlight(item, keyword) {
+         const idx = keyword ? item.title.toLowerCase().indexOf(keyword) : -1;
 
-         if (idx === -1) return label.textContent = title;
-
+         if (idx === -1) {
+            if (item.marked) item.label.textContent = item.title;
+            item.marked = false;
+            return;
+         }
          const mark = document.createElement('mark');
-         mark.textContent = title.slice(idx, idx + keyword.length);
-         label.replaceChildren(title.slice(0, idx), mark, title.slice(idx + keyword.length));
+         mark.textContent = item.title.slice(idx, idx + keyword.length);
+         item.label.replaceChildren(item.title.slice(0, idx), mark, item.title.slice(idx + keyword.length));
+         item.marked = true;
       }
 
       // how many plugins are enabled
       const updateCounts = () => {
          let total = 0;
          groups.forEach(group => {
-            const
-               items = [...group.querySelectorAll('li.item')],
-               enabled = items.filter(isEnabled).length,
-               link = navLink(group.dataset.section);
+            const enabled = group.items.filter(item => item.input.checked).length;
 
             total += enabled;
-            group.querySelector('.count').textContent = `${enabled} / ${items.length}`;
-            if (link) {
-               const count = link.querySelector('.count');
-               count.textContent = enabled || '';
-               count.setAttribute('aria-label', `${enabled} enabled`);
-            }
+            group.count.textContent = `${enabled}/${group.items.length}`;
+            group.count.classList.toggle('active', enabled > 0);
          });
-         document.getElementById('enabled_total').textContent = total;
+         enabledTotal.textContent = total;
       };
 
       const setCollapsed = (group, collapsed) => {
-         group.classList.toggle('collapsed', collapsed);
-         group.querySelector('h2 > button').setAttribute('aria-expanded', !collapsed);
+         group.el.classList.toggle('collapsed', collapsed);
+         group.toggle.setAttribute('aria-expanded', !collapsed);
       };
 
       const openSection = section => {
-         const group = groups.find(group => group.dataset.section == section);
+         const group = groups.find(group => group.section == section);
          if (!group) return;
 
          this.openTab('tab-plugins');
-         if (group.hidden) { // out of the filter
+         if (group.el.hidden) { // out of the filter
             searchInput.value = '';
             enabledOnly.checked = false;
             applyFilter();
          }
          setCollapsed(group, false);
-         group.scrollIntoView({
+         group.el.scrollIntoView({
             behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
             block: 'start',
          });
-         group.querySelector('h2 > button').focus({ preventScroll: true });
+         group.toggle.focus({ preventScroll: true });
       };
 
       // tab "map": parts of the page
       document.body.querySelectorAll('.appearance > [data-section]')
          .forEach(zone => {
-            const group = groups.find(group => group.dataset.section == zone.dataset.section);
-            if (!group?.querySelector('li.item')) {
+            if (!groups.find(group => group.section == zone.dataset.section)?.items.length) {
                zone.classList.add('empty');
                zone.disabled = true;
                return;
             }
             zone.addEventListener('click', () => openSection(zone.dataset.section));
          });
-
-      // list of sections
-      nav.addEventListener('click', evt => {
-         const link = evt.target.closest('a[data-section]');
-         if (!link) return;
-         evt.preventDefault();
-         openSection(link.dataset.section);
-      });
 
       // tab "plugins": show all
       document.getElementById('show_all_plugins')
@@ -463,8 +459,9 @@ const Opt = {
 
       // fold a section
       container.addEventListener('click', evt => {
-         const btn = evt.target.closest('.group > h2 > button');
-         if (btn) setCollapsed(btn.closest('.group'), !btn.closest('.group').classList.contains('collapsed'));
+         const group = evt.target.closest('.group > h2 > button')
+            && groups.find(group => group.toggle.contains(evt.target));
+         if (group) setCollapsed(group, !group.el.classList.contains('collapsed'));
       });
 
       container.addEventListener('change', evt => {
@@ -482,6 +479,21 @@ const Opt = {
          if (input && !input.disabled) input.click();
       });
 
+      // "Details": what every plugin does is written under its title. Otherwise it is a note on hover
+      const setDetails = isOn => {
+         document.body.classList.toggle('details', isOn);
+         showDetails.checked = isOn;
+      };
+      try {
+         setDetails(localStorage.getItem(DETAILS_KEY) == '1');
+      } catch { /* the storage is disabled */ }
+      showDetails.addEventListener('change', () => {
+         setDetails(showDetails.checked);
+         try {
+            localStorage.setItem(DETAILS_KEY, showDetails.checked ? '1' : '0');
+         } catch { /* the storage is disabled */ }
+      });
+
       searchInput.addEventListener('input', applyFilter);
       enabledOnly.addEventListener('change', applyFilter);
       document.getElementById('search_clear')
@@ -494,7 +506,7 @@ const Opt = {
       document.addEventListener('keydown', evt => {
          // "/" - to search
          if (evt.key == '/' && !evt.ctrlKey && !evt.metaKey && !evt.altKey
-            && !evt.target.closest('input, textarea, select, [contenteditable]')
+            && !evt.target.closest('input:not([type=checkbox], [type=radio]), textarea, select, [contenteditable]') // typing
          ) {
             evt.preventDefault();
             this.openTab('tab-plugins');
@@ -506,26 +518,12 @@ const Opt = {
          }
       });
 
-      // which section is on the screen
-      if ('IntersectionObserver' in window) {
-         const onScreen = new Set();
-         const observer = new IntersectionObserver(entries => {
-            entries.forEach(entry => onScreen[entry.isIntersecting ? 'add' : 'delete'](entry.target));
-            const current = groups.find(group => onScreen.has(group));
-            nav.querySelectorAll('a[data-section]').forEach(link => {
-               if (link.dataset.section == current?.dataset.section) link.setAttribute('aria-current', 'true');
-               else link.removeAttribute('aria-current');
-            });
-         }, { rootMargin: '-90px 0px -55% 0px' });
-         groups.forEach(group => observer.observe(group));
-      }
-
       // state of saving
       document.addEventListener('change', ({ target }) => {
          if (target.name && target.name != 'tabs') saveStatus.textContent = 'Unsaved changes';
       });
       document.addEventListener('submit', evt => {
-         Promise.resolve().then(() => FormManager.saving).then(() => saveStatus.textContent = 'All changes saved');
+         Promise.resolve().then(() => FormManager.saving).then(() => saveStatus.textContent = 'Saved');
 
          if (evt.target?.lang_code.value != Opt.lang_code) {
             Promise.resolve(FormManager.saving).then(() => Opt.openTab('tab-plugins', 'reload_page'));
@@ -535,7 +533,11 @@ const Opt = {
       applyFilter();
       updateCounts();
       // the form is filled from the storage later (FormManager.init)
-      new MutationObserver(() => document.body.classList.contains('preload') || updateCounts())
+      new MutationObserver((mutations, observer) => {
+         if (document.body.classList.contains('preload')) return;
+         observer.disconnect();
+         updateCounts();
+      })
          .observe(document.body, { attributes: true, attributeFilter: ['class'] });
    },
 
@@ -574,38 +576,18 @@ document.addEventListener('settings-sync', () => {
       const attributeName = 'plugins-conflict';
       document.body.querySelectorAll(`[${attributeName}]`)
          .forEach(targetEl => {
-            // console.debug('targetEl', targetEl);
             const rules = targetEl.getAttribute(attributeName).split(',').map(i => i.trim());
-            // const rules = JSON.parse(targetEl.getAttribute(attributeName).toString());
             targetEl.addEventListener('change', () => {
                for (const parrentName of rules) {
-                  // console.debug('parrentName', parrentName);
                   document.getElementsByName(parrentName)
                      .forEach(subtargetEl => {
                         if (targetEl.checked) subtargetEl.checked = false;
                         subtargetEl.disabled = targetEl.checked;
 
-                        const
-                           DISABLE_BLIND_MARK_CLASS = 'disable-blind',
-                           rootEl = subtargetEl.closest('.item');
-
-                        if (subtargetEl.disabled) rootEl.classList.add(DISABLE_BLIND_MARK_CLASS); // mark
-                        else rootEl.classList.remove(DISABLE_BLIND_MARK_CLASS); // unmark
-
+                        const rootEl = subtargetEl.closest('.item');
+                        rootEl.classList.toggle('disable-blind', subtargetEl.disabled); // mark
                         rootEl.querySelector('.info')
-                           .setAttribute('tooltip', subtargetEl.disabled ? `conflict wich [${parrentName}]` : '')
-                        // checkbox style
-                        subtargetEl.style.setProperty('--text-on-press', subtargetEl.disabled ? '"✕"' : null);
-                        subtargetEl.style.setProperty('--text-off', subtargetEl.disabled ? '"🔺"' : null);
-                        const color = subtargetEl.disabled
-                           // ? '#e85717'
-                           ? 'red'
-                           // ? 'darkorange'
-                           : null;
-                        subtargetEl.style.setProperty('--checked-bg', color);
-                        subtargetEl.style.setProperty('color', color);
-                        // subtargetEl.style.backgroundColor = color
-                        // console.debug('', targetEl, targetEl.checked, subtargetEl.checked);
+                           .setAttribute('tooltip', subtargetEl.disabled ? `Conflicts with "${targetEl.labels[0]?.textContent || targetEl.name}"` : '');
                      });
                }
             });

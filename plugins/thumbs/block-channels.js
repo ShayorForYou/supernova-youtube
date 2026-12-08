@@ -108,9 +108,7 @@ window.nova_plugins.push({
 
       else {
          // Solution 1 (HTML5). page update event
-         document.addEventListener('scroll', () => {
-            requestAnimationFrame(() => hideThumb()); // without the timestamp: the argument is a selector
-         });
+         NOVA.onPageScroll(() => hideThumb());
 
          document.addEventListener('visibilitychange', () => !document.hidden && hideThumb());
 

@@ -36,10 +36,6 @@
          return console.debug('processed in the iframe disable');
       }
 
-      if (window.nova_plugins.length !== Plugins.list.length) {
-         console.error(`plugins loaded: ${window.nova_plugins.length}/${Plugins.list.length}`);
-      }
-
       if (app.user_settings?.report_issues) reflectException();
 
       // on page init

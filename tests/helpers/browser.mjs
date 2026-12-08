@@ -1,4 +1,4 @@
-/* global chrome, document -- used in functions that run in the browser */
+/* global chrome, document, PAGE_SCRIPTS -- used in functions that run in the browser */
 // Chromium with the built extension (dist/extension). Run "npm run build" before.
 import { existsSync } from 'node:fs';
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
@@ -13,8 +13,9 @@ export const EXTENSION_DIR = path.join(ROOT, 'dist', 'extension');
 /**
  * @param {boolean} headless
  * @param {boolean} audit - record what the plugins expect from the page (see tests/live/instrument.js)
+ * @param {string} executablePath - another Chromium-based browser (Brave, Edge) instead of the Chromium of Playwright
  */
-export async function launchWithExtension({ headless = true, audit = false } = {}) {
+export async function launchWithExtension({ headless = true, audit = false, executablePath } = {}) {
    if (!existsSync(path.join(EXTENSION_DIR, 'manifest.json'))) {
       throw new Error('dist/extension not found. Run "npm run build"');
    }
@@ -23,20 +24,24 @@ export async function launchWithExtension({ headless = true, audit = false } = {
    let extensionDir = EXTENSION_DIR;
 
    if (audit) {
-      // a copy of the extension with one more script of the page
+      // The source folder with one more script of the page. Not the built extension:
+      // there all plugins are one file, and the audit finds a plugin by its file in the stack trace
       extensionDir = path.join(tempDir, 'extension');
-      await cp(EXTENSION_DIR, extensionDir, { recursive: true });
+      for (const item of ['_locales', 'css', 'html', 'icons', 'js', 'plugins', 'manifest.json']) {
+         await cp(path.join(ROOT, item), path.join(extensionDir, item), { recursive: true });
+      }
       await cp(path.join(ROOT, 'tests/live/instrument.js'), path.join(extensionDir, 'js/instrument.js'));
 
-      const manifestPath = path.join(extensionDir, 'manifest.json');
-      const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
-      const scripts = manifest.content_scripts.find(script => script.world == 'MAIN').js;
-      scripts.splice(scripts.indexOf('plugins/NOVA.js') + 1, 0, 'js/instrument.js');
-      await writeFile(manifestPath, JSON.stringify(manifest));
+      // the list of scripts the service worker loads into the page
+      const indexPath = path.join(extensionDir, 'js/plugins-index.js');
+      const index = await readFile(indexPath, 'utf8');
+      if (!index.includes('"plugins/NOVA.js"')) throw new Error('js/plugins-index.js: plugins/NOVA.js not found');
+      await writeFile(indexPath, index.replace('"plugins/NOVA.js"', '"plugins/NOVA.js", "js/instrument.js"'));
    }
 
    const context = await chromium.launchPersistentContext(userDataDir, {
-      channel: 'chromium', // the headless shell does not load extensions
+      // the headless shell does not load extensions
+      ...(executablePath ? { executablePath } : { channel: 'chromium' }),
       headless,
       viewport: { width: 1366, height: 800 },
       args: [
@@ -60,14 +65,42 @@ export async function launchWithExtension({ headless = true, audit = false } = {
          const sync = (await chrome.storage.sync.get(name))[name];
          return sync?.__stored_in_local ? (await chrome.storage.local.get(name))[name] : sync;
       }),
-      setSettings: settings => worker.evaluate(async settings => {
-         await chrome.storage.sync.set({ [chrome.runtime.getManifest().short_name]: settings });
-      }, settings),
+      async setSettings(settings) {
+         await worker.evaluate(async settings => {
+            await chrome.storage.sync.set({ [chrome.runtime.getManifest().short_name]: settings });
+         }, settings);
+         await pageScriptsReady(worker);
+      },
       async close() {
          await context.close();
          await rm(tempDir, { recursive: true, force: true });
       },
    };
+}
+
+/**
+ * Waits until the service worker has registered the page scripts of the enabled plugins, and only of them.
+ * It follows the settings with a delay: a page opened at once would get the previous set.
+ */
+export function pageScriptsReady(worker) {
+   return worker.evaluate(async () => {
+      const
+         name = chrome.runtime.getManifest().short_name,
+         pluginFiles = Object.values(PAGE_SCRIPTS.plugins);
+
+      for (let attempt = 0; attempt < 100; attempt++) {
+         const
+            sync = (await chrome.storage.sync.get(name))[name] || {},
+            settings = (sync.__stored_in_local ? (await chrome.storage.local.get(name))[name] : sync) || {},
+            expected = Object.keys(PAGE_SCRIPTS.plugins).filter(id => Object.hasOwn(settings, id)).map(id => PAGE_SCRIPTS.plugins[id]),
+            [script] = await chrome.scripting.getRegisteredContentScripts(),
+            registered = (script?.js || []).filter(file => pluginFiles.includes(file));
+
+         if (registered.join() === expected.join()) return registered;
+         await new Promise(resolve => setTimeout(resolve, 50));
+      }
+      throw new Error('the page scripts are not registered');
+   });
 }
 
 /** Collects what the page reports: errors, uncaught exceptions and dialogs (dialogs are dismissed). */
@@ -116,5 +149,6 @@ export async function enablePlugins(page, ids = []) {
 
    await page.locator('.toolbar button[type=submit]').click();
    await page.waitForFunction(() => !document.querySelector('button[type=submit][disabled]'));
+   await pageScriptsReady(page.context().serviceWorkers()[0]);
    return all;
 }

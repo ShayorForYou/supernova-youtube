@@ -1,15 +1,19 @@
 console.debug('init optionsBilder-extension.js');
 
-// load all plugins to build the form. They register in "window.nova_plugins"
+// The form is built from "window.nova_plugins".
+// In the built extension it is already here: "js/plugins-meta.js" holds the description of plugins without their code
+// (see scripts/build.mjs). When the source folder is loaded as an extension, all plugins are loaded to register themselves.
 // Created here: a plugin may be executed before "js/optionsBilder.js" (when the files are cached)
-window.nova_plugins = [];
-Plugins.list.forEach(plugin => {
-   const script = document.createElement('script');
-   script.src = browser.runtime.getURL('/plugins/' + plugin);
-   script.async = false; // keep the order of the list
-   script.addEventListener('error', () => console.error('plugin loading failed:', plugin));
-   document.head.append(script);
-});
+if (!window.nova_plugins) {
+   window.nova_plugins = [];
+   Plugins.list.forEach(plugin => {
+      const script = document.createElement('script');
+      script.src = browser.runtime.getURL('/plugins/' + plugin);
+      script.async = false; // keep the order of the list
+      script.addEventListener('error', () => console.error('plugin loading failed:', plugin));
+      document.head.append(script);
+   });
+}
 
 document.addEventListener('DOMContentLoaded', localizePage, { capture: true, once: true });
 

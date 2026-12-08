@@ -7,9 +7,6 @@
    <title>Supernova for YouTube - Settings</title>
    <link rel="icon" type="image/x-icon" href="/icons/favicon.ico">
 
-   <link rel="stylesheet" href="/css/libs/normalize.min.css">
-   <link rel="stylesheet" href="/css/libs/tooltip/tooltip.min.css" />
-   <link rel="stylesheet" href="/css/libs/tooltip/tooltip-animation.min.css" />
    <link rel="stylesheet" href="/css/options.css" />
 
    <!-- libs -->
@@ -88,141 +85,118 @@
 
             <!-- plugins -->
             <div>
-               <div class="between toolbar">
+               <div class="toolbar">
                   <div class="search_box">
                      <input type="search" aria-label="Search plugins" placeholder="__MSG_plugins_search_placeholder__" />
                      <button type="button" id="search_clear" aria-label="Clear the search">✕</button>
+                     <kbd aria-hidden="true">/</kbd>
                   </div>
-                  <label class="chip" for="filter_enabled">
-                     <input type="checkbox" id="filter_enabled" role="switch" />
-                     <span>Enabled only</span>
+                  <label class="chip" for="filter_enabled" tooltip="Show only the plugins that are on" flow="down">
+                     <input type="checkbox" id="filter_enabled" />
+                     <span>Enabled</span>
                   </label>
+                  <label class="chip" for="show_details" tooltip="Show what every plugin and option does" flow="down">
+                     <input type="checkbox" id="show_details" />
+                     <span>Details</span>
+                  </label>
+                  <span class="status"><b id="enabled_total">0</b> on</span>
                   <span id="save_status" class="status" role="status" aria-live="polite"></span>
                   <button type="submit" tooltip="__MSG_opt_btn_save_settings_tooltip__"
                      flow="left">__MSG_opt_btn_save_settings__</button>
                </div>
 
-               <div class="layout">
-                  <nav class="sections" aria-label="Sections">
-                     <p class="nav-title">Sections <span><b id="enabled_total">0</b> enabled</span></p>
-                     <ul>
-                        <li><a href="#section-player" data-section="player"><span>Player</span><span class="count"></span></a></li>
-                        <li><a href="#section-player-control" data-section="player-control"><span>Player controls</span><span class="count"></span></a></li>
-                        <li><a href="#section-thumbs" data-section="thumbs"><span>Thumbnails</span><span class="count"></span></a></li>
-                        <li><a href="#section-details" data-section="details"><span>Below the video</span><span class="count"></span></a></li>
-                        <li><a href="#section-details-buttons" data-section="details-buttons"><span>Action buttons</span><span class="count"></span></a></li>
-                        <li><a href="#section-comments" data-section="comments"><span>Comments</span><span class="count"></span></a></li>
-                        <li><a href="#section-playlist" data-section="playlist"><span>Playlist</span><span class="count"></span></a></li>
-                        <li><a href="#section-sidebar" data-section="sidebar"><span>Sidebar</span><span class="count"></span></a></li>
-                        <li><a href="#section-header" data-section="header"><span>Header</span><span class="count"></span></a></li>
-                        <li><a href="#section-other" data-section="other"><span>Other</span><span class="count"></span></a></li>
-                     </ul>
-                     <p class="nav-hint"><kbd>/</kbd> search &nbsp; <kbd>Ctrl</kbd> <kbd>S</kbd> save</p>
-                  </nav>
-
-                  <div id="plugins">
-                     <section class="group" id="section-player" data-section="player" aria-labelledby="title-player">
-                        <h2 id="title-player">
-                           <button type="button" aria-expanded="true" aria-controls="player">
-                              <span class="name">Player</span>
-                              <span class="about-section">Playback, quality, volume, theater mode</span>
-                           </button>
-                           <span class="count" title="Enabled / all"></span>
-                        </h2>
-                        <ul id="player"></ul>
-                     </section>
-                     <section class="group" id="section-player-control" data-section="player-control" aria-labelledby="title-player-control">
-                        <h2 id="title-player-control">
-                           <button type="button" aria-expanded="true" aria-controls="player-control">
-                              <span class="name">Player controls</span>
-                              <span class="about-section">Buttons, progress bar, subtitles, shortcuts</span>
-                           </button>
-                           <span class="count" title="Enabled / all"></span>
-                        </h2>
-                        <ul id="player-control"></ul>
-                     </section>
-                     <section class="group" id="section-thumbs" data-section="thumbs" aria-labelledby="title-thumbs">
-                        <h2 id="title-thumbs">
-                           <button type="button" aria-expanded="true" aria-controls="thumbs">
-                              <span class="name">Thumbnails</span>
-                              <span class="about-section">Filters and looks of video lists</span>
-                           </button>
-                           <span class="count" title="Enabled / all"></span>
-                        </h2>
-                        <ul id="thumbs"></ul>
-                     </section>
-                     <section class="group" id="section-details" data-section="details" aria-labelledby="title-details">
-                        <h2 id="title-details">
-                           <button type="button" aria-expanded="true" aria-controls="details">
-                              <span class="name">Below the video</span>
-                              <span class="about-section">Title, description, date, channel</span>
-                           </button>
-                           <span class="count" title="Enabled / all"></span>
-                        </h2>
-                        <ul id="details"></ul>
-                     </section>
-                     <section class="group" id="section-details-buttons" data-section="details-buttons" aria-labelledby="title-details-buttons">
-                        <h2 id="title-details-buttons">
-                           <button type="button" aria-expanded="true" aria-controls="details-buttons">
-                              <span class="name">Action buttons</span>
-                              <span class="about-section">Like, save, transcript and other buttons</span>
-                           </button>
-                           <span class="count" title="Enabled / all"></span>
-                        </h2>
-                        <ul id="details-buttons"></ul>
-                     </section>
-                     <section class="group" id="section-comments" data-section="comments" aria-labelledby="title-comments">
-                        <h2 id="title-comments">
-                           <button type="button" aria-expanded="true" aria-controls="comments">
-                              <span class="name">Comments</span>
-                              <span class="about-section">The comments section</span>
-                           </button>
-                           <span class="count" title="Enabled / all"></span>
-                        </h2>
-                        <ul id="comments"></ul>
-                     </section>
-                     <section class="group" id="section-playlist" data-section="playlist" aria-labelledby="title-playlist">
-                        <h2 id="title-playlist">
-                           <button type="button" aria-expanded="true" aria-controls="playlist">
-                              <span class="name">Playlist</span>
-                              <span class="about-section">The playlist panel on the watch page</span>
-                           </button>
-                           <span class="count" title="Enabled / all"></span>
-                        </h2>
-                        <ul id="playlist"></ul>
-                     </section>
-                     <section class="group" id="section-sidebar" data-section="sidebar" aria-labelledby="title-sidebar">
-                        <h2 id="title-sidebar">
-                           <button type="button" aria-expanded="true" aria-controls="sidebar">
-                              <span class="name">Sidebar</span>
-                              <span class="about-section">Related videos and live chat</span>
-                           </button>
-                           <span class="count" title="Enabled / all"></span>
-                        </h2>
-                        <ul id="sidebar"></ul>
-                     </section>
-                     <section class="group" id="section-header" data-section="header" aria-labelledby="title-header">
-                        <h2 id="title-header">
-                           <button type="button" aria-expanded="true" aria-controls="header">
-                              <span class="name">Header</span>
-                              <span class="about-section">Top bar, search, logo</span>
-                           </button>
-                           <span class="count" title="Enabled / all"></span>
-                        </h2>
-                        <ul id="header"></ul>
-                     </section>
-                     <section class="group" id="section-other" data-section="other" aria-labelledby="title-other">
-                        <h2 id="title-other">
-                           <button type="button" aria-expanded="true" aria-controls="other">
-                              <span class="name">Other</span>
-                              <span class="about-section">Channel pages and everything else</span>
-                           </button>
-                           <span class="count" title="Enabled / all"></span>
-                        </h2>
-                        <ul id="other"></ul>
-                     </section>
-                     <p class="empty-state" hidden>No plugins match. Try another word or turn off "Enabled only".</p>
-                  </div>
+               <div id="plugins">
+                  <section class="group" id="section-player" data-section="player" aria-labelledby="title-player">
+                     <h2 id="title-player">
+                        <button type="button" aria-expanded="true" aria-controls="player">
+                           <span class="name">Player</span>
+                        </button>
+                        <span class="count" title="Enabled / all"></span>
+                     </h2>
+                     <ul id="player"></ul>
+                  </section>
+                  <section class="group" id="section-player-control" data-section="player-control" aria-labelledby="title-player-control">
+                     <h2 id="title-player-control">
+                        <button type="button" aria-expanded="true" aria-controls="player-control">
+                           <span class="name">Player controls</span>
+                        </button>
+                        <span class="count" title="Enabled / all"></span>
+                     </h2>
+                     <ul id="player-control"></ul>
+                  </section>
+                  <section class="group" id="section-thumbs" data-section="thumbs" aria-labelledby="title-thumbs">
+                     <h2 id="title-thumbs">
+                        <button type="button" aria-expanded="true" aria-controls="thumbs">
+                           <span class="name">Thumbnails</span>
+                        </button>
+                        <span class="count" title="Enabled / all"></span>
+                     </h2>
+                     <ul id="thumbs"></ul>
+                  </section>
+                  <section class="group" id="section-details" data-section="details" aria-labelledby="title-details">
+                     <h2 id="title-details">
+                        <button type="button" aria-expanded="true" aria-controls="details">
+                           <span class="name">Below the video</span>
+                        </button>
+                        <span class="count" title="Enabled / all"></span>
+                     </h2>
+                     <ul id="details"></ul>
+                  </section>
+                  <section class="group" id="section-details-buttons" data-section="details-buttons" aria-labelledby="title-details-buttons">
+                     <h2 id="title-details-buttons">
+                        <button type="button" aria-expanded="true" aria-controls="details-buttons">
+                           <span class="name">Action buttons</span>
+                        </button>
+                        <span class="count" title="Enabled / all"></span>
+                     </h2>
+                     <ul id="details-buttons"></ul>
+                  </section>
+                  <section class="group" id="section-comments" data-section="comments" aria-labelledby="title-comments">
+                     <h2 id="title-comments">
+                        <button type="button" aria-expanded="true" aria-controls="comments">
+                           <span class="name">Comments</span>
+                        </button>
+                        <span class="count" title="Enabled / all"></span>
+                     </h2>
+                     <ul id="comments"></ul>
+                  </section>
+                  <section class="group" id="section-playlist" data-section="playlist" aria-labelledby="title-playlist">
+                     <h2 id="title-playlist">
+                        <button type="button" aria-expanded="true" aria-controls="playlist">
+                           <span class="name">Playlist</span>
+                        </button>
+                        <span class="count" title="Enabled / all"></span>
+                     </h2>
+                     <ul id="playlist"></ul>
+                  </section>
+                  <section class="group" id="section-sidebar" data-section="sidebar" aria-labelledby="title-sidebar">
+                     <h2 id="title-sidebar">
+                        <button type="button" aria-expanded="true" aria-controls="sidebar">
+                           <span class="name">Sidebar</span>
+                        </button>
+                        <span class="count" title="Enabled / all"></span>
+                     </h2>
+                     <ul id="sidebar"></ul>
+                  </section>
+                  <section class="group" id="section-header" data-section="header" aria-labelledby="title-header">
+                     <h2 id="title-header">
+                        <button type="button" aria-expanded="true" aria-controls="header">
+                           <span class="name">Header</span>
+                        </button>
+                        <span class="count" title="Enabled / all"></span>
+                     </h2>
+                     <ul id="header"></ul>
+                  </section>
+                  <section class="group" id="section-other" data-section="other" aria-labelledby="title-other">
+                     <h2 id="title-other">
+                        <button type="button" aria-expanded="true" aria-controls="other">
+                           <span class="name">Other</span>
+                        </button>
+                        <span class="count" title="Enabled / all"></span>
+                     </h2>
+                     <ul id="other"></ul>
+                  </section>
+                  <p class="empty-state" hidden>No plugins match. Try another word or turn off "Enabled".</p>
                </div>
             </div>
 
@@ -264,6 +238,12 @@
                      <label for="report_issues"
                         tooltip="__MSG_opt_report_issues_tooltip__">__MSG_opt_report_issues__</label>
                      <input type="checkbox" name="report_issues" id="report_issues" />
+                  </div>
+
+                  <div class="between">
+                     <label for="disable_setting_button"
+                        tooltip="__MSG_opt_userscript_disable_setting_button_tooltip__">__MSG_opt_userscript_disable_setting_button__</label>
+                     <input type="checkbox" name="disable_setting_button" id="disable_setting_button" />
                   </div>
 
                   <div class="between">

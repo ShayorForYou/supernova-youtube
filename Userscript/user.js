@@ -1,3 +1,4 @@
+/* global insertSettingsButton -- js/libs/settings-button.js */
 console.log('%c /• %s •/', 'color:#0096fa; font-weight:bold;', GM_info.script.name + ' v.' + GM_info.script.version);
 
 const
@@ -27,7 +28,7 @@ else {
       return console.warn('iframe skiped:', location.pathname);
    }
 
-   if (!user_settings.disable_setting_button) insertSettingButton();
+   if (!user_settings.disable_setting_button) insertSettingsButton({ href: configPage }); // js/libs/settings-button.js
 
    // is user_settings empty ("ver" is always saved)
    if (!Object.keys(user_settings).some(key => key != 'ver')) {
@@ -208,66 +209,6 @@ function actualizeStorageVer() {
    Object.assign(user_settings, migrated, { 'ver': GM_info.script.version });
 
    GM_setValue(configStoreName, user_settings);
-}
-
-function insertSettingButton() {
-   const
-      MENU_SELECTOR = '#masthead #end',
-      SETTING_BTN_ID = 'nova_settings_button',
-      title = 'Supernova Settings',
-      btn = document.createElement('a');
-
-   btn.id = SETTING_BTN_ID;
-   btn.href = configPage;
-   btn.target = '_blank';
-   // fix - This document requires 'TrustedHTML' assignment.
-   btn.innerHTML = NOVA.createSafeHTML(
-      `<svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true">
-         <path d="M8 5.14v13.72a1 1 0 0 0 1.52.85l11.2-6.86a1 1 0 0 0 0-1.7L9.52 4.29A1 1 0 0 0 8 5.14z" transform="translate(-2 0)"/>
-      </svg>`);
-   Object.assign(btn.style, {
-      display: 'flex',
-      'align-items': 'center',
-      'flex-shrink': 0,
-      'text-decoration': 'none',
-      padding: '0 10px',
-   });
-   btn.title = title;
-   btn.setAttribute('aria-label', title);
-
-   NOVA.css.push(
-      // the color is set here: the variables of YouTube are not defined for a foreign element in every layout
-      `#${SETTING_BTN_ID} {
-         color: #0f0f0f;
-         opacity: .7;
-         transition: opacity 150ms ease-out;
-      }
-
-      html[dark] #${SETTING_BTN_ID} {
-         color: #f1f1f1;
-      }
-
-      #${SETTING_BTN_ID}:hover {
-         opacity: 1;
-      }`);
-
-   // YouTube redraws the top bar (for a signed-in user: after the account buttons are loaded) and removes foreign elements.
-   // The button is put back each time it is gone
-   const place = () => {
-      if (btn.isConnected) return;
-      const menus = [...document.body.querySelectorAll(MENU_SELECTOR)];
-      // there may be a hidden copy of the bar
-      (menus.find(el => el.getClientRects().length) || menus[0])?.prepend(btn);
-   };
-
-   // the script starts before the page body exists
-   const watch = () => {
-      place();
-      new MutationObserver(place).observe(document.body, { childList: true, subtree: true });
-      document.addEventListener('yt-navigate-finish', place);
-   };
-   if (document.body) watch();
-   else document.addEventListener('DOMContentLoaded', watch, { once: true });
 }
 
 // used in "Plugins.run"

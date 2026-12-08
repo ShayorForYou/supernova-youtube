@@ -1,11 +1,12 @@
 /* global chrome, document, window, getComputedStyle -- used in functions that run in the browser */
 // The built extension in Chromium. youtube.com is replaced by a fixture: no network is used.
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
-import { getPluginList } from '../../scripts/build.mjs';
-import { ROOT, enablePlugins, launchWithExtension, watchPage } from '../helpers/browser.mjs';
+import { PLUGINS_META, getPluginList, mainWorldScripts } from '../../scripts/build.mjs';
+import { ROOT, enablePlugins, launchWithExtension, pageScriptsReady, watchPage } from '../helpers/browser.mjs';
 
 const ENABLED = 'header-compact', DISABLED = 'video-rate';
 let browser, plugins;
@@ -22,6 +23,33 @@ after(() => browser?.close());
 
 test('the service worker starts', () => {
    assert.match(browser.worker.url(), /^chrome-extension:\/\/\w+\/js\/background\.js$/);
+});
+
+test('the scripts of the page are small in the build', async () => {
+   const
+      dist = path.join(ROOT, 'dist/extension'),
+      manifest = JSON.parse(await readFile(path.join(dist, 'manifest.json'), 'utf8')),
+      total = async dir => (await Promise.all(mainWorldScripts(plugins).map(file => readFile(path.join(dir, file), 'utf8')))).join(''),
+      [built, source] = [await total(dist), await total(ROOT)];
+
+   // they are registered by the service worker, only for the enabled plugins
+   assert.ok(manifest.content_scripts.every(script => script.world != 'MAIN'));
+   assert.ok(manifest.permissions.includes('scripting'));
+   assert.ok(built.length < source.length / 3, `${built.length} of ${source.length} bytes`);
+   assert.ok(!/[^\x20-\x7e\n\t]/.test(built), 'only ASCII: one byte per character in memory');
+   // the settings page does not load the plugins
+   assert.ok(existsSync(path.join(dist, PLUGINS_META)));
+});
+
+test('nothing is loaded into the page while no plugin is enabled', async () => {
+   assert.deepEqual(await pageScriptsReady(browser.worker), []);
+   assert.deepEqual(await browser.worker.evaluate(() => chrome.scripting.getRegisteredContentScripts()), []);
+
+   const page = await browser.context.newPage();
+   await page.goto('https://www.youtube.com/watch?v=test');
+   await page.waitForLoadState('load');
+   assert.equal(await page.evaluate(() => typeof window.nova_plugins), 'undefined');
+   await page.close();
 });
 
 test('the options page shows all plugins and saves the choice', async () => {
@@ -80,15 +108,21 @@ test('the settings page explains every plugin and is usable without a mouse', as
 
    // counters: one plugin was enabled by the test above
    assert.equal(await page.locator('#enabled_total').textContent(), '1');
-   assert.match(await page.locator('#section-header .count').textContent(), /^1 \/ \d+$/);
-   assert.equal(await page.locator('.sections a[data-section=header] .count').textContent(), '1');
+   assert.match(await page.locator('#section-header .count').textContent(), /^1\/\d+$/);
+
+   // what a plugin does: a note by default, a line under the title with "Details"
+   const desc = page.locator('#plugins li.item .desc').first();
+   assert.equal(await desc.isVisible(), false);
+   await page.locator('#show_details').check({ force: true });
+   assert.equal(await desc.isVisible(), true);
+   await page.locator('#show_details').uncheck({ force: true });
 
    // search, from the keyboard
    await page.keyboard.press('/');
    await page.keyboard.type('sponsorblock');
    assert.equal(await visibleItems(), 1);
    assert.equal(await page.locator('#plugins mark').textContent(), 'SponsorBlock');
-   assert.equal(await page.locator('.sections li:visible').count(), 1);
+   assert.equal(await page.locator('#plugins .group:visible').count(), 1);
 
    await page.keyboard.type('zzzz');
    assert.equal(await visibleItems(), 0);
@@ -126,7 +160,9 @@ test('the settings page explains every plugin and is usable without a mouse', as
    await page.close();
 });
 
-test('on YouTube the enabled plugin runs, the disabled one does not', async () => {
+test('on YouTube the enabled plugin runs, the disabled one is not even loaded', async () => {
+   assert.deepEqual(await pageScriptsReady(browser.worker), ['plugins/header/compact.js']);
+
    const page = await browser.context.newPage();
    const log = watchPage(page);
    await page.goto('https://www.youtube.com/watch?v=test');
@@ -142,11 +178,42 @@ test('on YouTube the enabled plugin runs, the disabled one does not', async () =
    }));
 
    assert.equal(state.currentPage, 'watch');
-   assert.equal(state.registered, plugins.length);
+   assert.equal(state.registered, 1);
    assert.deepEqual(state.started, [ENABLED]);
    assert.equal(state.mastheadHeight, '36px'); // the plugin changed the page
    assert.equal(state.extensionApi, 'undefined');
    assert.deepEqual(log.errors, []);
+   await page.close();
+});
+
+test('the button in the top bar of YouTube opens the settings and can be hidden', async () => {
+   const page = await browser.context.newPage();
+   const log = watchPage(page);
+   await page.goto('https://www.youtube.com/watch?v=test');
+
+   const button = page.locator('#masthead #end > #nova_settings_button');
+   await button.waitFor();
+   assert.equal(await button.getAttribute('aria-label'), 'Supernova settings');
+
+   // the page redraws the bar: the button comes back
+   await page.evaluate(() => document.querySelector('#nova_settings_button').remove());
+   await button.waitFor();
+
+   // an open settings page is brought forward instead of a new one (there is one from the first run)
+   for (const open of browser.context.pages()) {
+      if (open.url().startsWith('chrome-extension://')) await open.close();
+   }
+   const [options] = await Promise.all([browser.context.waitForEvent('page'), button.click()]);
+   assert.match(options.url(), /^chrome-extension:\/\/\w+\/html\/options\.html/);
+   await options.close();
+   assert.deepEqual(log.errors, []);
+
+   // hidden by the setting
+   await browser.setSettings({ ...await browser.getSettings(), disable_setting_button: true });
+   await page.reload();
+   await page.waitForFunction(() => window.nova_plugins?.some(plugin => plugin.was_init));
+   assert.equal(await button.count(), 0);
+   await browser.setSettings({ [ENABLED]: true });
    await page.close();
 });
 

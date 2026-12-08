@@ -592,9 +592,7 @@ window.nova_plugins.push({
             `#thumbnail #overlays [${ATTR_MARK}]:not(:empty):before { content: '⚡'; }`);
 
          // Solution 1 (HTML5). page update event
-         document.addEventListener('scroll', () => {
-            requestAnimationFrame(reCalc);
-         });
+         NOVA.onPageScroll(reCalc);
 
          document.addEventListener('visibilitychange', () => !document.hidden && reCalc());
 

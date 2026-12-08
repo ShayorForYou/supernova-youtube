@@ -99,6 +99,63 @@ const NOVA = {
       return this.policy ? this.policy.createHTML(html) : html;
    },
 
+   // One observer of the page for everything that waits for elements ("waitSelector", "watchElements").
+   // Before, each wait had its own observer: with a dozen of plugins the browser made a copy of every change
+   // of the page for each of them.
+   _pageWatch: {
+      jobs: new Set(), // { check(): void, attributes: boolean }
+      observer: null,
+      observing: false,
+      withAttributes: false,
+      timer: null,
+
+      add(job) {
+         this.jobs.add(job);
+
+         if (!this.observer) {
+            this.observer = new MutationObserver(() => this.schedule());
+            // once. The page is not checked while it is hidden or loading
+            document.addEventListener('visibilitychange', () => this.schedule());
+            window.addEventListener('load', () => this.schedule());
+         }
+         else if (this.observing && (this.withAttributes || !job.attributes)) return;
+
+         this.withAttributes ||= Boolean(job.attributes);
+         this.observing = true;
+         // called again for the same target: replaces the options
+         this.observer.observe(document, {
+            childList: true, // observe direct children
+            subtree: true, // and lower descendants too
+            attributes: this.withAttributes,
+         });
+      },
+
+      remove(job) {
+         this.jobs.delete(job);
+
+         if (!this.jobs.size && this.observing) {
+            this.observer.disconnect();
+            this.observing = this.withAttributes = false;
+         }
+      },
+
+      // all jobs look at the page together, not more often than 10 times per second
+      schedule() {
+         if (this.timer || !this.jobs.size || document.hidden || document.readyState !== 'complete') return;
+
+         this.timer = setTimeout(() => {
+            this.timer = null;
+            for (const job of [...this.jobs]) {
+               try {
+                  job.check();
+               } catch (err) {
+                  console.error('[page watch]', err);
+               }
+            }
+         }, 100); // throttle time
+      },
+   },
+
    /**
     * @param {string} selector - CSS selector for the target element
     * @param {object} options - Configuration options
@@ -157,54 +214,46 @@ const NOVA = {
             return resolve(el);
          }
 
-         // const startTime = Date.now();
-         // before the page body exists there is no active element: that is not a reason to wait
-         let waiting = document.hidden || (document.activeElement ? !container.contains(document.activeElement) : false);
-         let destroyTimeout;
+         let destroyTimeout, stopWatch;
 
-         const observerFactory = new MutationObserver(queryElement);
-         // const observerFactory = new MutationObserver((mutationRecordsArray, observer) => {
-         //    // for (const record of mutationRecordsArray) {
-         //    //    for (const node of record.addedNodes) {
-         //    //       if (![1, 3, 8].includes(node.nodeType) || !(node instanceof HTMLElement)) continue; // speedup hack
+         // the whole page: the shared observer
+         if (container === document || container === document.body) {
+            const job = { check: queryElement };
+            NOVA._pageWatch.add(job);
+            stopWatch = () => NOVA._pageWatch.remove(job);
+         }
+         // a part of the page: its own observer
+         else {
+            // the element with the focus is outside: the container is not on the screen yet
+            let waiting = document.hidden || (document.activeElement ? !container.contains(document.activeElement) : false);
 
-         //    //       if (node.matches && node.matches(selector)) { // this node
-         //    //          console.debug('[2]', Date.now() - startTime, 'ms', record.type, node.nodeType, selector);
-         //    //          observer.disconnect();
-         //    //          return resolve(node);
-         //    //       }
-         //    //       // closet ?
-         //    //       else if ( // inside node
-         //    //          (parentEl = node.parentElement || node)
-         //    //          && (!(parentEl instanceof HTMLElement))
-         //    //          && (element = parentEl.querySelector(selector))
-         //    //       ) {
-         //    //          console.debug('[3]', Date.now() - startTime, 'ms', record.type, node.nodeType, selector);
-         //    //          observer.disconnect();
-         //    //          return resolve(element);
-         //    //       }
-         //    //    }
-         //    // }
+            const
+               observer = new MutationObserver(throttledQuery),
+               handleVisibilityChange = () => {
+                  waiting = document.hidden; // If the page becomes inactive, pause the search
+                  throttledQuery();
+               };
 
-         //    // after for-loop. In global
-         //    // if (document?.readyState != 'loading' // fix slowdown page
-         //    //    && (element = container.querySelector(selector))
-         //    // ) {
-         //    //    // console.debug('[4]', selector);
-         //    //    observer.disconnect();
-         //    //    return resolve(element);
-         //    // }
-         //    }
-
-         observerFactory
-            .observe(container, {
+            observer.observe(container, {
                childList: true, // observe direct children
                subtree: true, // and lower descendants too
-               // attributes: true, // need to - "NOVA.waitSelector('#movie_player.ytp-autohide video')" in embed page
-               //  characterData: true,
-               //  attributeOldValue: true,
-               //  characterDataOldValue: true
             });
+            document.addEventListener('visibilitychange', handleVisibilityChange);
+
+            stopWatch = () => {
+               observer.disconnect();
+               document.removeEventListener('visibilitychange', handleVisibilityChange);
+            };
+
+            function throttledQuery() {
+               if (waiting || document.readyState !== 'complete') return;
+               waiting = true;
+               setTimeout(() => {
+                  waiting = false;
+                  queryElement();
+               }, 100); // throttle time
+            }
+         }
 
          // destructure self
          if (destroy_timeout > 0) {
@@ -225,35 +274,18 @@ const NOVA = {
             }, { capture: true, once: true });
          }
 
-         document.addEventListener('visibilitychange', handleVisibilityChange);
-
-         function handleVisibilityChange() {
-            waiting = document.hidden; // If the page becomes inactive, pause the search
-            queryElement();
-         }
-
          function queryElement() {
-            if (!waiting && document.readyState === 'complete') {
-               waiting = true;
-               setTimeout(() => {
-                  const element = container.querySelector(selector);
-                  if (element) {
-                     stopJob()
-                     return resolve(element);
-                  }
-                  else {
-                     waiting = false;
-                  }
-               }, 100); // Adjust throttle time as needed
+            const element = container.querySelector(selector);
+            if (element) {
+               stopJob();
+               resolve(element);
             }
          }
 
          function stopJob() {
-            observerFactory.disconnect();
-            document.removeEventListener('visibilitychange', handleVisibilityChange);
+            stopWatch();
             if (typeof destroyTimeout === 'number') clearTimeout(destroyTimeout);
          }
-
       });
    },
 
@@ -378,73 +410,69 @@ const NOVA = {
 
       if (!selectors.length) return;
 
-      const container = document.body || document;
+      const job = {
+         attributes: true, // a selector may depend on an attribute. And "attr_mark" is an attribute
+         check() {
+            selectors.forEach(selector => {
+               // Add attribute mark to selector if provided
+               const selectorWithAttrMark = attr_mark ? `${selector}:not([${attr_mark}])` : selector;
 
-      // const startTime = Date.now();
-      let waiting = document.hidden || (document.activeElement ? !container.contains(document.activeElement) : false);
+               // Find elements matching the selector
+               document.querySelectorAll(selectorWithAttrMark).forEach(el => {
+                  if (attr_mark) {
+                     el.setAttribute(attr_mark, true);
+                  }
+                  // Call the callback function for each element
+                  callback(el);
+               });
+            });
+         },
+      };
 
-      const observerFactory = new MutationObserver(queryElement);
-
-      observerFactory
-         .observe(container, {
-            childList: true, // observe direct children
-            subtree: true, // and lower descendants too
-            attributes: true,
-            //  characterData: true,
-            //  attributeOldValue: true,
-            //  characterDataOldValue: true
-         });
-
-      // destructure self
-      // if (destroy_timeout > 0) {
-      //    destroyTimeout = setTimeout(() => {
-      //       stopJob();
-      //       return reject(`Element not found within ${destroy_timeout} seconds`);
-      //    }, destroy_timeout * 1000);
-      // }
+      NOVA._pageWatch.add(job);
 
       // destructure self
       if (destroy_after_page_leaving) {
          const prevURL = document.URL;
          window.addEventListener('transitionend', () => {
-            if (prevURL !== document.URL) stopJob();
+            if (prevURL !== document.URL) NOVA._pageWatch.remove(job);
          }, { capture: true, once: true });
       }
+   },
 
-      document.addEventListener('visibilitychange', handleVisibilityChange);
-
-      function handleVisibilityChange() {
-         waiting = document.hidden; // If the page becomes inactive, pause the search
-         queryElement();
+   /**
+    * Calls back while the page is scrolled: at once, then not more often than 5 times per second,
+    * and once more after the scroll stops. One listener for all plugins.
+    * @param  {function} callback
+    * @return {void}
+   */
+   onPageScroll(callback = required()) {
+      if (typeof callback !== 'function') {
+         console.error('callback is not a function:', typeof callback, callback);
+         return;
       }
+      const state = NOVA.onPageScroll;
 
-      function queryElement() {
-         if (!waiting && document.readyState === 'complete') {
-            waiting = true;
-            setTimeout(() => {
-               selectors.forEach(selector => {
-                  // Add attribute mark to selector if provided
-                  const selectorWithAttrMark = attr_mark ? `${selector}:not([${attr_mark}])` : selector;
+      if (!state.callbacks) {
+         state.callbacks = [];
+         let timer, lastRun = 0;
 
-                  // Find elements matching the selector
-                  document.querySelectorAll(selectorWithAttrMark).forEach(el => {
-                     if (attr_mark) {
-                        el.setAttribute(attr_mark, true);
-                     }
-                     // Call the callback function for each element
-                     callback(el);
-                  });
+         document.addEventListener('scroll', () => {
+            if (timer) return;
+            timer = setTimeout(() => {
+               timer = null;
+               lastRun = performance.now();
+               state.callbacks.forEach(fn => {
+                  try {
+                     fn();
+                  } catch (err) {
+                     console.error('[page scroll]', err);
+                  }
                });
-
-               waiting = false;
-            }, 100); // Adjust throttle time as needed
-         }
+            }, Math.max(0, 200 - (performance.now() - lastRun)));
+         }, { passive: true });
       }
-
-      function stopJob() {
-         observerFactory.disconnect();
-         document.removeEventListener('visibilitychange', handleVisibilityChange);
-      }
+      state.callbacks.push(callback);
    },
 
    /**

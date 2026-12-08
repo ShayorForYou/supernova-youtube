@@ -57,9 +57,7 @@ window.nova_plugins.push({
             .join(',');
 
       // Solution 1 (HTML5). page update event
-      document.addEventListener('scroll', () => {
-         requestAnimationFrame(patchThumb);
-      });
+      NOVA.onPageScroll(patchThumb);
 
       document.addEventListener('visibilitychange', () => !document.hidden && patchThumb());
 

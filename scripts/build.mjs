@@ -4,7 +4,7 @@
 //   dist/supernova.user.js                 userscript (Tampermonkey, Violentmonkey)
 //   dist/pages/                            settings page of the userscript (GitHub Pages)
 //
-// "--sync-only" only updates manifest.json (version, plugin list) and builds nothing.
+// "--sync-only" only updates manifest.json (version) and js/plugins-index.js (plugin list), and builds nothing.
 
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
@@ -12,6 +12,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { zipSync } from 'fflate';
+import { pluginsMeta, slim } from './slim.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
@@ -51,23 +52,48 @@ export async function getBuildInfo() {
    };
 }
 
-/** Scripts of the page (MAIN world), in order of loading. */
+/** Scripts of the page (MAIN world): before and after the plugins. */
+const PAGE_HEAD = ['js/plugins-container.js', 'plugins/NOVA.js'];
+const PAGE_TAIL = ['js/plugins.js', 'js/main.js'];
+
+/** All scripts that can be loaded into the page, in order of loading. */
 export const mainWorldScripts = plugins => [
-   'js/plugins-container.js',
-   'plugins/NOVA.js',
+   ...PAGE_HEAD,
    ...plugins.map(plugin => 'plugins/' + plugin),
-   'js/plugins.js',
-   'js/main.js',
+   ...PAGE_TAIL,
 ];
 
+/** Read by the service worker (js/background.js): it loads into the page only the plugins that are enabled. */
+export const PAGE_SCRIPTS_INDEX = 'js/plugins-index.js';
+
+export async function buildPageScriptsIndex() {
+   const plugins = await getPluginList();
+   const meta = pluginsMeta(await Promise.all(plugins.map(async file => ({ file, src: await read('plugins/' + file) }))));
+   const index = {
+      head: PAGE_HEAD,
+      tail: PAGE_TAIL,
+      // id of the plugin (the name of its setting) => its file. In order of loading
+      plugins: Object.fromEntries(meta.map((plugin, idx) => [plugin.id, 'plugins/' + plugins[idx]])),
+   };
+   if (Object.keys(index.plugins).length !== plugins.length) throw new Error('two plugins have the same id');
+
+   return '// Made by "npm run sync" from js/plugins.js and the plugins. Do not edit\n'
+      + '// eslint-disable-next-line no-unused-vars -- used by js/background.js\n'
+      + `const PAGE_SCRIPTS = ${JSON.stringify(index, null, 3)};\n`;
+}
+
 export async function buildManifest() {
-   const [manifest, plugins, info] = await Promise.all([readJSON('manifest.json'), getPluginList(), getBuildInfo()]);
-   const mainWorld = manifest.content_scripts.find(script => script.world == 'MAIN');
-   if (!mainWorld) throw new Error('manifest.json has no content script with "world": "MAIN"');
+   const [manifest, info] = await Promise.all([readJSON('manifest.json'), getBuildInfo()]);
+   // the scripts of the page are not listed here: the service worker registers them
+   if (manifest.content_scripts.length !== 1 || manifest.content_scripts[0].world) {
+      throw new Error('manifest.json: one content script is expected, the bridge in the isolated world');
+   }
 
    manifest.version = info.version;
    manifest.homepage_url = info.homepage;
-   mainWorld.js = mainWorldScripts(plugins);
+   manifest.permissions = ['storage', 'scripting'];
+   // to load scripts into the same pages where the bridge runs
+   manifest.host_permissions = manifest.content_scripts[0].matches;
 
    return JSON.stringify(manifest, null, 3) + '\n';
 }
@@ -83,18 +109,41 @@ async function listFiles(dir, base = dir) {
    return result.sort();
 }
 
+/** In the built extension the settings page gets the description of plugins from this file instead of loading the plugins. */
+export const PLUGINS_META = 'js/plugins-meta.js';
+
 async function buildExtension(manifestText, plugins, info) {
-   const files = ['LICENSE', 'manifest.json'];
-   for (const dir of ['_locales', 'css', 'html', 'icons', 'js']) {
-      files.push(...(await listFiles(path.join(ROOT, dir))).map(file => `${dir}/${file}`));
+   const
+      pageScripts = mainWorldScripts(plugins),
+      // made here, not copied
+      generated = { 'manifest.json': manifestText };
+
+   // Loaded into YouTube pages: without comments and without what only the settings page needs (see scripts/slim.mjs)
+   for (const file of pageScripts) {
+      generated[file] = slim(await read(file), {
+         file,
+         runtimeOnly: file.startsWith('plugins/') && !PAGE_HEAD.includes(file),
+      });
    }
-   // only the plugins that are loaded
-   files.push(...mainWorldScripts(plugins).filter(file => file.startsWith('plugins/')));
+
+   const meta = pluginsMeta(await Promise.all(plugins.map(async file => ({ file, src: await read('plugins/' + file) }))));
+   generated[PLUGINS_META] = `window.nova_plugins = ${JSON.stringify(meta)};\n`;
+
+   const optionsPage = 'html/options.html', listScript = '<script src="/js/plugins.js"></script>';
+   const html = await read(optionsPage);
+   if (html.split(listScript).length !== 2) throw new Error(`${optionsPage}: expected one ${listScript}`);
+   generated[optionsPage] = html.replace(listScript, `<script src="/${PLUGINS_META}"></script>`);
+
+   const files = ['LICENSE', ...Object.keys(generated)];
+   for (const dir of ['_locales', 'css', 'html', 'icons', 'js']) {
+      files.push(...(await listFiles(path.join(ROOT, dir)))
+         .map(file => `${dir}/${file}`));
+   }
 
    const outDir = path.join(DIST, 'extension');
    const zipEntries = {};
    for (const file of [...new Set(files)].sort()) {
-      const content = (file == 'manifest.json') ? Buffer.from(manifestText) : await readFile(path.join(ROOT, file));
+      const content = (file in generated) ? Buffer.from(generated[file]) : await readFile(path.join(ROOT, file));
       await mkdir(path.dirname(path.join(outDir, file)), { recursive: true });
       await writeFile(path.join(outDir, file), content);
       // fixed date: the same input gives the same archive
@@ -114,16 +163,20 @@ async function buildUserscript(plugins, info) {
       .replaceAll('{{settingsPage}}', info.settingsPage);
    if (/\{\{\w+\}\}/.test(meta)) throw new Error('Userscript/meta.js has an unknown placeholder');
 
+   // The script manager injects the whole text into every frame: without comments it is a third of the size.
+   // The description of plugins stays: the settings page gets it from the installed script
+   const part = async file => slim(await read(file), { file });
    const body = [
-      await read('Userscript/compatibility.js'),
-      `const BUILD_INFO = ${JSON.stringify({ settingsPage: info.settingsPage, issuesUrl: info.issuesUrl })};`,
-      await read('js/plugins-container.js'),
-      await read('plugins/NOVA.js'),
-      ...await Promise.all(plugins.map(plugin => read('plugins/' + plugin))),
-      await read('js/libs/settings-migration.js'),
-      await read('js/plugins.js'),
-      await read('Userscript/user.js'),
-   ].join('\n');
+      await part('Userscript/compatibility.js'),
+      `const BUILD_INFO = ${JSON.stringify({ settingsPage: info.settingsPage, issuesUrl: info.issuesUrl })};\n`,
+      await part('js/plugins-container.js'),
+      await part('plugins/NOVA.js'),
+      ...await Promise.all(plugins.map(plugin => part('plugins/' + plugin))),
+      await part('js/libs/settings-migration.js'),
+      await part('js/plugins.js'),
+      await part('js/libs/settings-button.js'),
+      await part('Userscript/user.js'),
+   ].join(';\n');
 
    // script managers wrap the script into a function (it has "return" at the top level)
    new vm.Script(`(function () {${body}\n})`, { filename: 'supernova.user.js' });
@@ -169,14 +222,7 @@ async function buildSettingsPage(info) {
       '</head>',
    ].join('\n'));
    // import/export is in the menu of the script manager
-   replaceOnce(/ *<fieldset>\s*<legend>__MSG_opt_legend_settings_transfer__[\s\S]*?<\/fieldset>\n/, [
-      '                  <div class="between">',
-      '                     <label for="disable_setting_button"',
-      '                        tooltip="__MSG_opt_userscript_disable_setting_button_tooltip__">__MSG_opt_userscript_disable_setting_button__</label>',
-      '                     <input type="checkbox" name="disable_setting_button" id="disable_setting_button" />',
-      '                  </div>',
-      '',
-   ].join('\n'));
+   replaceOnce(/ *<fieldset>\s*<legend>__MSG_opt_legend_settings_transfer__[\s\S]*?<\/fieldset>\n\s*<hr \/>\n\n/, '');
    html = html
       .replaceAll('href="/', 'href="./')
       .replaceAll('src="/', 'src="./')
@@ -191,12 +237,13 @@ async function buildSettingsPage(info) {
 
 async function main() {
    const syncOnly = process.argv.includes('--sync-only');
-   const [manifestText, plugins, info] = await Promise.all([buildManifest(), getPluginList(), getBuildInfo()]);
+   const [manifestText, indexText, plugins, info] = await Promise.all([buildManifest(), buildPageScriptsIndex(), getPluginList(), getBuildInfo()]);
 
-   // manifest.json in the repository is kept ready to "Load unpacked"
-   if (await read('manifest.json') !== manifestText) {
-      await writeFile(path.join(ROOT, 'manifest.json'), manifestText);
-      console.log('manifest.json updated');
+   // these files in the repository are kept ready to "Load unpacked"
+   for (const [file, text] of [['manifest.json', manifestText], [PAGE_SCRIPTS_INDEX, indexText]]) {
+      if (existsSync(path.join(ROOT, file)) && await read(file) === text) continue;
+      await writeFile(path.join(ROOT, file), text);
+      console.log(file + ' updated');
    }
    if (syncOnly) return;
 

@@ -1,3 +1,4 @@
+/* global insertSettingsButton -- js/libs/settings-button.js */
 // Content script in the ISOLATED world.
 // The plugins run in the page (MAIN world, see js/main.js) and have no access to the extension API.
 // This script gives them the user settings.
@@ -24,5 +25,24 @@
          'script_origin': browser.runtime.getURL(''), // to detect own errors by stack trace
       });
       send();
+
+      // The button that opens the settings: in the top bar of the site, not in embedded players and the chat.
+      // Added here, not by the page scripts: it is there when no plugin is enabled too
+      if (window.self === window.top
+         && location.host == 'www.youtube.com'
+         && !/^\/(embed|live_chat)/.test(location.pathname)
+         && !settings.disable_setting_button
+      ) {
+         insertSettingsButton({
+            onClick() {
+               try {
+                  browser.runtime.sendMessage({ action: 'open-options' }).catch(() => { });
+               } catch {
+                  // the extension was updated or removed while the page is open
+                  alert('Supernova was updated. Reload this page.');
+               }
+            },
+         });
+      }
    }, storageMethod);
 })();

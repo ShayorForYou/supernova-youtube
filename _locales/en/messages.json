@@ -96,10 +96,10 @@
       "message": "Generate API key"
    },
    "opt_userscript_disable_setting_button": {
-      "message": "Disable setting button"
+      "message": "Hide the Supernova button"
    },
    "opt_userscript_disable_setting_button_tooltip": {
-      "message": "On Youtube pages"
+      "message": "The button in the top bar of YouTube that opens these settings"
    },
    "opt_exclude_iframe": {
       "message": "Disable embedded players support"

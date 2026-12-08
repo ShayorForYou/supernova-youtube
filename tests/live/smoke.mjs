@@ -5,6 +5,7 @@
 //   npm run test:live                                  all plugins on all pages
 //   npm run test:live -- --only=video-rate,video-volume
 //   npm run test:live -- --pages=watch,home --headed --wait=15
+//   npm run test:live -- --browser="/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"   in another browser
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -32,7 +33,11 @@ const
 
 await mkdir(outDir, { recursive: true });
 
-const browser = await launchWithExtension({ headless: !args.headed, audit: Boolean(args.audit) });
+const browser = await launchWithExtension({
+   headless: !args.headed,
+   audit: Boolean(args.audit),
+   executablePath: (args.browser && args.browser != 'true') ? args.browser : undefined,
+});
 const report = { options: {}, pages: {} };
 let failed = false;
 
@@ -96,7 +101,8 @@ try {
          });
       }
 
-      if (state.core !== 'object' || state.registered !== allPlugins.length || own.length || log.dialogs.length) failed = true;
+      // only the enabled plugins are loaded into the page
+      if (state.core !== 'object' || state.registered !== enabled.length || own.length || log.dialogs.length) failed = true;
       await page.close();
    }
 } finally {
