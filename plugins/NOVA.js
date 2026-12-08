@@ -2252,7 +2252,7 @@ const NOVA = {
             response = await GM_fetch(url, mergedOptions);
          } else {
             response = await fetch(url, mergedOptions);
-            response = await response.json();
+            response = parseBody(response.ok, await response.text());
          }
       } catch (err) {
          console.error(`NOVA.fetch: Unexpected error: ${err}\n${url}`);
@@ -2260,6 +2260,17 @@ const NOVA = {
       }
 
       return response;
+
+      // A failed request (404 and so on) may answer with plain text, like "Not Found". That is no data, not a broken answer:
+      // SponsorBlock says so about a video without segments. An error described in JSON is given to the caller
+      function parseBody(is_ok, text) {
+         try {
+            return JSON.parse(text);
+         } catch (err) {
+            if (is_ok) throw err;
+            return null;
+         }
+      }
 
       async function GM_fetch(url, options = {}) {
          if (options.body) {
@@ -2283,7 +2294,8 @@ const NOVA = {
                            break;
                      }
                   }
-                  // else reject(new Error(`HTTP error! status: ${response.status}`));
+                  // before, the promise was never settled
+                  else resolve(parseBody(false, response.responseText));
                },
                // onerror: error => reject(error),
                onerror: error => reject(new Error('Network error')),

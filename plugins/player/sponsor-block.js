@@ -287,6 +287,10 @@ window.nova_plugins.push({
          async function fetchAPI(url, options = {}) {
             const response = await NOVA.fetch(url, options);
 
+            // the service answers "404 Not Found" about a video without segments: nothing to skip.
+            // The empty list is cached too: the same video is not asked about again
+            if (!Array.isArray(response)) return [];
+
             return response
                // .filter(i => i.actionType === 'skip')
                .map(segment => [...segment.segment, segment.category]);

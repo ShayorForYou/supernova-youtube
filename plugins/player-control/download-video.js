@@ -405,12 +405,12 @@ window.nova_plugins.push({
                         ...item.data,
                      }),
                   })
-                  .then(response => response.json())
+                  // "NOVA.fetch" gives the parsed answer (or nothing if the request failed), not a Response
                   // {
                   //    "status": "stream",
                   //    "url": "https://us3-co.wuk.sh/api/stream?t=XXX"
                   // }
-                  .then(json => json.url)
+                  .then(json => json?.url)
                   .catch(error => {
                      throw new Error(`Cobalt API: failed fetching: ${error}`);
                   });

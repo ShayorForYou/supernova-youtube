@@ -1,4 +1,5 @@
 /* global insertSettingsButton -- js/libs/settings-button.js */
+/* global GM_openInTab -- API of script managers */
 console.log('%c /• %s •/', 'color:#0096fa; font-weight:bold;', GM_info.script.name + ' v.' + GM_info.script.version);
 
 const
@@ -32,7 +33,7 @@ else {
 
    // is user_settings empty ("ver" is always saved)
    if (!Object.keys(user_settings).some(key => key != 'ver')) {
-      if (confirm('Active plugins undetected. Open the settings page now?')) window.open(configPage, '_blank');
+      if (confirm('Active plugins undetected. Open the settings page now?')) openTab(configPage);
 
       // default plugins settings
       user_settings['report_issues'] = true;
@@ -136,64 +137,16 @@ function appLander() {
 }
 
 function registerMenuCommand() {
-   GM_registerMenuCommand('Settings', () => window.open(configPage, '_blank'));
+   // A click in the menu of the script manager is not a click on the page: the browser blocks "window.open"
+   // and file dialogs from it. Therefore the commands only open the settings page; import and export are its buttons
+   GM_registerMenuCommand('Settings', () => openTab(configPage));
+   GM_registerMenuCommand('Import / export settings', () => openTab(configPage + '?tabs=tab-other'));
+}
 
-   GM_registerMenuCommand('Import settings', () => {
-      const text = prompt('Enter json file context');
-
-      if (text?.trim()) {
-         try {
-            saveImportSettings(JSON.parse(text));
-         }
-         catch (err) {
-            alert(`Error parsing settings\n${err.name}: ${err.message}`);
-         }
-      }
-      else if (confirm('Import via file?')) {
-         const f = document.createElement('input');
-         f.type = 'file';
-         f.accept = 'application/JSON';
-         f.style.display = 'none';
-         f.addEventListener('change', () => {
-            if (f.files.length !== 1) return alert('file empty');
-            const rdr = new FileReader();
-            rdr.addEventListener('load', () => {
-               try {
-                  saveImportSettings(JSON.parse(rdr.result));
-               }
-               catch (err) {
-                  alert(`Error parsing settings\n${err.name}: ${err.message}`);
-               }
-            });
-            rdr.addEventListener('error', () => alert('Error loading file\n' + rdr.error));
-            rdr.readAsText(f.files[0]);
-         });
-         document.body.append(f);
-         f.click();
-         f.remove();
-      }
-
-      function saveImportSettings(json) {
-         if (!json || typeof json !== 'object' || Array.isArray(json)) throw new TypeError('settings must be an object');
-
-         // the file may be from an old version
-         const { settings } = SettingsMigration.apply(json);
-         settings.ver = GM_info.script.version;
-         GM_setValue(configStoreName, settings);
-         alert('Settings imported!');
-         location.reload();
-      }
-   });
-
-   GM_registerMenuCommand('Export settings', () => {
-      const d = document.createElement('a');
-      d.style.display = 'none';
-      d.download = 'nova-backup.json';
-      d.href = 'data:text/plain;charset=utf-8,' + encodeURIComponent(JSON.stringify(user_settings));
-      document.body.append(d);
-      d.click();
-      d.remove();
-   });
+// By the script manager: it is not stopped by the popup blocker
+function openTab(url) {
+   if (typeof GM_openInTab === 'function') GM_openInTab(url, { active: true });
+   else window.open(url, '_blank');
 }
 
 // on update this script ver.
@@ -223,7 +176,7 @@ function _pluginsCaptureException({ trace_name, err_stack, confirm_msg, app_ver 
          document.URL,
          '```\n' + err_stack + '\n```',
       ].join('\n\n'));
-      window.open(url.href, '_blank');
+      openTab(url.href);
    }
 }
 

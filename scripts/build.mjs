@@ -192,7 +192,7 @@ async function buildSettingsPage(info) {
       await cp(path.join(ROOT, dir), path.join(outDir, dir), { recursive: true });
    }
    await mkdir(path.join(outDir, 'js'), { recursive: true });
-   for (const file of ['js/libs/localization.js', 'js/libs/options.js', 'js/optionsBilder.js', 'Userscript/settings-page.js']) {
+   for (const file of ['js/libs/localization.js', 'js/libs/options.js', 'js/libs/settings-migration.js', 'js/optionsBilder.js', 'Userscript/settings-page.js']) {
       await cp(path.join(ROOT, file), path.join(outDir, 'js', path.basename(file)));
    }
 
@@ -215,14 +215,13 @@ async function buildSettingsPage(info) {
    // scripts of the extension => scripts of the page
    replaceOnce(/ *<!-- libs -->[\s\S]*?<\/head>/, [
       '   <script src="./js/locales.js"></script>',
+      '   <script src="./js/settings-migration.js"></script>',
       '   <script src="./js/settings-page.js"></script>',
       '   <script src="./js/localization.js"></script>',
       '   <script src="./js/options.js"></script>',
       '   <script src="./js/optionsBilder.js"></script>',
       '</head>',
    ].join('\n'));
-   // import/export is in the menu of the script manager
-   replaceOnce(/ *<fieldset>\s*<legend>__MSG_opt_legend_settings_transfer__[\s\S]*?<\/fieldset>\n\s*<hr \/>\n\n/, '');
    html = html
       .replaceAll('href="/', 'href="./')
       .replaceAll('src="/', 'src="./')

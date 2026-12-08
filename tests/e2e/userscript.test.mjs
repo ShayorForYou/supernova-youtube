@@ -47,14 +47,15 @@ async function install(stored) {
    });
 
    await context.addInitScript(`
-      window.__gm = { store: ${JSON.stringify({ user_settings: stored })}, menu: [] };
+      window.__gm = { store: ${JSON.stringify({ user_settings: stored })}, menu: [], commands: {}, tabs: [] };
       (function () {
          const
-            { store, menu } = window.__gm,
+            { store, menu, commands, tabs } = window.__gm,
             GM_info = { script: { name: 'Supernova for YouTube', version: ${JSON.stringify(info.version)} }, scriptHandler: 'test' },
             GM_getValue = (key, byDefault) => key in store ? JSON.parse(JSON.stringify(store[key])) : byDefault,
             GM_setValue = (key, value) => { store[key] = JSON.parse(JSON.stringify(value)); },
-            GM_registerMenuCommand = name => menu.push(name),
+            GM_registerMenuCommand = (name, run) => { menu.push(name); commands[name] = run; },
+            GM_openInTab = url => tabs.push(url),
             GM_xmlhttpRequest = () => { },
             unsafeWindow = window;
          ${userscript}
@@ -72,7 +73,7 @@ test('the header of the userscript is complete', async () => {
    assert.ok(meta.includes(`@match           ${info.settingsPage}*`));
    assert.ok(meta.includes(`@downloadURL     ${info.homepage}/releases/latest/download/supernova.user.js`));
    assert.ok(meta.includes(`@updateURL       ${info.homepage}/releases/latest/download/supernova.meta.js`));
-   for (const grant of ['GM_getValue', 'GM_setValue', 'GM_registerMenuCommand', 'GM_xmlhttpRequest', 'unsafeWindow']) {
+   for (const grant of ['GM_getValue', 'GM_setValue', 'GM_registerMenuCommand', 'GM_openInTab', 'GM_xmlhttpRequest', 'unsafeWindow']) {
       assert.match(meta, new RegExp(`@grant\\s+${grant}\\n`));
    }
 });
@@ -92,7 +93,11 @@ test('on YouTube the enabled plugin runs', async () => {
    }));
    assert.equal(state.registered, plugins.length);
    assert.deepEqual(state.started, [ENABLED]);
-   assert.deepEqual(state.menu, ['Settings', 'Import settings', 'Export settings']);
+   assert.deepEqual(state.menu, ['Settings', 'Import / export settings']);
+   // the commands of the menu open the settings page by the script manager (the browser blocks "window.open" from there)
+   assert.deepEqual(
+      await page.evaluate(() => { Object.values(window.__gm.commands).forEach(run => run()); return window.__gm.tabs; }),
+      [info.settingsPage, info.settingsPage + '?tabs=tab-other']);
    assert.equal(await page.locator('#masthead #end > #nova_settings_button').getAttribute('href'), info.settingsPage);
    assert.deepEqual(log.errors, []);
    await context.close();
@@ -132,6 +137,31 @@ test('the settings page shows the plugins and saves the choice to the userscript
    const stored = await page.evaluate(() => window.__gm.store.user_settings);
    assert.equal(stored[ENABLED], true);
    assert.equal(stored.ver, info.version);
+   assert.deepEqual(log.errors, []);
+   await context.close();
+});
+
+test('the settings page exports the settings to a file and imports them back', async () => {
+   const context = await install({ [ENABLED]: true, ver: info.version });
+   const page = await context.newPage();
+   const log = watchPage(page);
+   await page.goto(info.settingsPage + '?tabs=tab-other');
+   await page.waitForSelector('body:not(.preload)');
+
+   const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#settings_export').click()]);
+   assert.equal(download.suggestedFilename(), 'supernova-backup.json');
+   assert.equal(JSON.parse(await readFile(await download.path(), 'utf8'))[ENABLED], true);
+
+   // a file from an old version: the name of the setting is outdated
+   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#settings_import').click()]);
+   await chooser.setFiles({ name: 'backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ 'header-short': true, 'pages-clear': true })) });
+   await page.waitForFunction(() => window.__gm.store.user_settings['pages-clear'] === true);
+
+   const stored = await page.evaluate(() => window.__gm.store.user_settings);
+   assert.equal(stored[ENABLED], true);
+   assert.ok(!('header-short' in stored));
+   assert.equal(stored.ver, info.version);
+   assert.deepEqual(log.dialogs, ['alert: Settings imported successfully!']);
    assert.deepEqual(log.errors, []);
    await context.close();
 });

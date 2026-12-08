@@ -113,7 +113,7 @@ window.nova_plugins.push({
                   headers: { 'Content-Type': 'application/json' }, // 'Content-Type': 'application/x-www-form-urlencoded',
                }
             )
-               .then(response => response.json())
+               // "NOVA.fetch" gives the parsed answer (or nothing if the request failed), not a Response
                // {
                //    "id": "XXX",
                //    "dateCreated": "2023-06-26T06:33:35.635172Z",
@@ -123,7 +123,7 @@ window.nova_plugins.push({
                //    "viewCount": 679,
                //    "deleted": false
                // }
-               .then(json => json.dislikes && ({ 'likes': json.likes, 'dislikes': json.dislikes }))
+               .then(json => json?.dislikes && ({ 'likes': json.likes, 'dislikes': json.dislikes }))
                .catch(error => {
                   // mute console warn
                   // console.warn(`returnyoutubedislikeapi: failed fetching skipSegments for ${ videoId }, reason: ${ error } `)

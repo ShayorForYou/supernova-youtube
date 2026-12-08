@@ -43,7 +43,7 @@ Works the same way in Edge, Brave, Vivaldi and other Chromium browsers.
 3. Open [supernova.user.js](https://github.com/ShayorForYou/supernova-youtube/releases/latest/download/supernova.user.js). Tampermonkey offers to install it.
 4. Open YouTube and click the spark button in its top bar, or click the Tampermonkey icon and choose **Supernova for YouTube → Settings**. Enable the plugins you want and press **Save**. Reload YouTube.
 
-Tampermonkey updates the script from the latest release by itself. The same menu has **Export settings** and **Import settings**.
+Tampermonkey updates the script from the latest release by itself. To move or back up your settings, open the settings page and use **Other → Import / Export**. The file is the same as the one of the extension.
 
 Firefox: use the userscript. The extension is built for Chromium only.
 
