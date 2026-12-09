@@ -144,13 +144,15 @@ window.nova_plugins.push({
 
          const { message, source, ui_value, ui_max, fade_ms } = evt.detail;
 
+         // an event listener: a returned (rejected) promise is not caught by anyone. Only logged
          if (!message) {
             console.error('message must be non empty:', message);
-            return Promise.reject(new Error('message must be non empty'));
+            return;
          }
-         if (!Number.isFinite(ui_value)) {
-            console.error('ui_value must be a positive number:', ui_value);
-            return Promise.reject(new Error('ui_value must be a finite number'));
+         // "ui_value" is optional: a message without a value (like "Loop is true") is shown as text only
+         if (ui_value !== undefined && !Number.isFinite(ui_value)) {
+            console.error('ui_value must be a finite number:', ui_value);
+            return;
          }
          // if (!Number.isFinite(ui_max)) {
          //    console.error('ui_max must be a positive number:', ui_max);
@@ -158,12 +160,13 @@ window.nova_plugins.push({
          // }
          if (fade_ms && !Number.isFinite(fade_ms)) {
             console.error('fade_ms must be a positive number:', fade_ms);
-            return Promise.reject(new Error('fade_ms must be a finite number'));
+            return;
          }
 
          OSD.show({
             // const percentage = (number / total) * 100;
-            pt: +ui_max ? (ui_value / ui_max) * 100 : ui_value,
+            // no value: the bar is full, under the text
+            pt: ui_value === undefined ? 100 : +ui_max ? (ui_value / ui_max) * 100 : ui_value,
             message,
             source,
             fade_ms,

@@ -186,6 +186,32 @@ test('on YouTube the enabled plugin runs, the disabled one is not even loaded', 
    await page.close();
 });
 
+test('after saving, a button reloads the open YouTube tabs', async () => {
+   const youtube = await browser.context.newPage();
+   await youtube.goto('https://www.youtube.com/watch?v=test');
+   await youtube.waitForLoadState('load');
+   await youtube.evaluate(() => window.nova_before_reload = true);
+
+   const page = await browser.context.newPage();
+   const log = watchPage(page);
+   await page.goto(browser.optionsUrl);
+   await page.waitForSelector('body:not(.preload)');
+   const reload = page.locator('#reload_tabs');
+   assert.equal(await reload.isVisible(), false);
+
+   await page.locator('.toolbar button[type=submit]').click();
+   await reload.waitFor();
+   const reloaded = youtube.waitForEvent('load');
+   await reload.click();
+   await reloaded;
+   assert.equal(await youtube.evaluate(() => window.nova_before_reload), undefined);
+   await page.waitForFunction(() => /^Reloaded \d+ YouTube tabs?$/.test(document.getElementById('save_status').textContent));
+   assert.equal(await reload.isVisible(), false);
+   assert.deepEqual(log.errors, []);
+   await page.close();
+   await youtube.close();
+});
+
 test('the button in the top bar of YouTube opens the settings and can be hidden', async () => {
    const page = await browser.context.newPage();
    const log = watchPage(page);

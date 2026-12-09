@@ -54,10 +54,31 @@ async function registerPageScripts(settings) {
 
 browser.storage.onChanged.addListener(syncPageScripts);
 
-// the button in the top bar of YouTube (js/libs/settings-button.js)
-browser.runtime.onMessage.addListener(message => {
-   if (message?.action == 'open-options') browser.runtime.openOptionsPage();
+browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
+   switch (message?.action) {
+      // the button in the top bar of YouTube (js/libs/settings-button.js)
+      case 'open-options':
+         browser.runtime.openOptionsPage();
+         break;
+
+      // the button "Reload YouTube tabs" of the settings page. Answers how many tabs are reloaded
+      case 'reload-tabs':
+         reloadYouTubeTabs()
+            .then(sendResponse, err => {
+               console.error('tabs are not reloaded:', err);
+               sendResponse(0);
+            });
+         return true; // the answer comes later
+   }
 });
+
+async function reloadYouTubeTabs() {
+   // the reloaded page gets the scripts of the plugins that are on now
+   await syncPageScripts();
+   const tabs = await browser.tabs.query({ url: ['https://www.youtube.com/*', 'https://m.youtube.com/*'] });
+   await Promise.all(tabs.map(tab => browser.tabs.reload(tab.id)));
+   return tabs.length;
+}
 
 syncPageScripts();
 

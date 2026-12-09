@@ -1,220 +1,192 @@
 // for test
-// https://www.youtube.com/watch?v=oWoWkxzeiok&list=OLAK5uy_kDx6ubTnuS4mYHCPyyX1NpXyCtoQN08M4&index=3
-// https://www.youtube.com/channel/UCdNqq07dfQ_hBuOJRfWvRRA
+// https://www.youtube.com/@BlenderOfficial/videos
+// https://www.youtube.com/@BlenderOfficial/shorts
+// https://www.youtube.com/feed/subscriptions
 
 window.nova_plugins.push({
    id: 'thumbs-grid-count',
-   title: 'Thumbnails count in row',
-   desc: "Changes how many thumbnails fit in one row of the grid",
-   // 'title:zh': '',
-   // 'title:ja': '',
-   // 'title:ko': '',
-   // 'title:vi': '',
-   // 'title:id': '',
-   // 'title:es': '',
-   // 'title:pt': '',
-   // 'title:fr': '',
-   // 'title:it': '',
-   // 'title:tr': '',
-   // 'title:de': '',
-   // 'title:pl': '',
-   // 'title:ua': '',
-   run_on_pages: 'feed, channel, -mobile',
+   title: 'Grid layout',
+   desc: 'Choose how many videos fit in one row and how the grid looks on Home, Subscriptions and channel pages',
+   run_on_pages: 'home, feed, channel, -mobile',
    section: 'thumbs',
-   // desc: '',
    _runtime: user_settings => {
 
-      // alt1 - https://greasyfork.org/en/scripts/391636-youtube-normal-thumbnails
-      // alt2 - https://greasyfork.org/en/scripts/459337-youtube-force-compact-grid-increases-max-videos-per-row
-      // alt3 - https://greasyfork.org/en/scripts/465840-youtube-videos-per-row-fix
-      // alt4 - https://greasyfork.org/en/scripts/452667-youtube-subscriptions-elderly-mode
-      // alt5 - https://chromewebstore.google.com/detail/dcnjhgnfnmijfkmcddcmffeamphmmeed
-      // alt6 - https://greasyfork.org/en/scripts/465840-youtube-row-fixer
-      // alt7 - https://greasyfork.org/en/scripts/484695-youtube-revert-4-row-thumbnails-on-home-and-subscription-pages
-      // alt8 - https://greasyfork.org/en/scripts/487935-youtube-gigantic-search-result-thumbnails-fix
+      // YouTube sets these variables in the style attribute of the grid when the window is resized.
+      // A value with "!important" in a style sheet wins over the style attribute,
+      // so the grid keeps the chosen count at any window width.
 
-      // Solution 1
+      // a switch that is on by default is saved as "false" when turned off. Not saved yet: on
+      const pages = [
+         user_settings.thumbs_grid_on_home !== false && 'home',
+         user_settings.thumbs_grid_on_subscriptions !== false && 'subscriptions',
+         user_settings.thumbs_grid_on_channels !== false && 'channels',
+      ].filter(Boolean);
+
+      if (!pages.length) return;
+
+      // before version 1.3.5 the only option added videos to the count of YouTube ("thumbs_grid_count": 1 added none)
+      const legacyAdd = +user_settings.thumbs_grid_count;
+
       const
-         MathMin_orig = Math.min, // get original fn
-         addRowCount = +user_settings.thumbs_grid_count || 1;
+         perRow = +(user_settings.thumbs_grid_per_row ?? (legacyAdd > 1 ? Math.min(10, 3 + legacyAdd) : 4)) || 0,
+         shortsPerRow = +user_settings.thumbs_grid_shorts_per_row || 0,
+         grid = pages.map(page => `ytd-browse[page-subtype="${page}"] ytd-rich-grid-renderer`).join(', '),
+         items = pages.map(page => `ytd-browse[page-subtype="${page}"] ytd-rich-item-renderer`).join(', '),
+         vars = [];
 
-      Math.min = function () {
-         return MathMin_orig.apply(Math, arguments) // forward to native code
-            + (/calcElementsPerRow/img.test(Error().stack || '') ? addRowCount - 1 : 0);
-      };
+      if (perRow) vars.push(`--ytd-rich-grid-items-per-row: ${perRow} !important;`);
+      if (shortsPerRow) vars.push(`--ytd-rich-grid-slim-items-per-row: ${shortsPerRow} !important;`);
 
-      // Solution 2
-      // const videosPerRow = +user_settings.thumbs_grid_count;
-      // 4
-      // `.ytd-rich-grid-renderer {
-      //            --ytd-rich-grid-items-per-row: 4;
-      //       }
+      switch (user_settings.thumbs_grid_gap) {
+         case 'small':
+            vars.push('--ytd-rich-grid-item-margin: 8px !important;', '--ytd-rich-grid-row-margin: 16px !important;');
+            break;
+         case 'large':
+            vars.push('--ytd-rich-grid-item-margin: 24px !important;', '--ytd-rich-grid-row-margin: 48px !important;');
+            break;
+      }
 
-      //       #video-title[class*="style-scope ytd-rich-grid"],
-      //         ytd-game-details-renderer[is-rich-grid]:not([mini-mode]) #title.ytd-game-details-renderer {
-      //              font-size: 1.4rem;
-      //             line-height: 2rem;
-      //             max-height: 4rem;
-      //       }
+      if (vars.length) NOVA.css.push(`${grid} { ${vars.join(' ')} }`);
 
-      //       .ytd-rich-grid-media ytd-video-meta-block[rich-meta] #byline-container.ytd-video-meta-block,
-      //         .ytd-rich-grid-media ytd-video-meta-block[rich-meta] #metadata-line.ytd-video-meta-block {
-      //           font-size: 1.2rem;
-      //             line-height: 1.8rem;
-      //             max-height: 3.6rem;
-      //       }
+      if (user_settings.thumbs_grid_small_titles) {
+         NOVA.css.push(
+            `:is(${items}) :is(.ytLockupMetadataViewModelTitle, #video-title) {
+               font-size: 1.4rem !important;
+               line-height: 2rem !important;
+            }`);
+      }
 
-      //       ytd-rich-item-renderer:nth-child(4):has(#video-title.ytd-rich-grid-media)[hidden] {
-      //           display: block !important;
-      //       }
+      if (user_settings.thumbs_grid_hide_avatars) {
+         NOVA.css.push(
+            `:is(${items}) :is(.ytLockupMetadataViewModelAvatar, #avatar-container, #avatar-link) {
+               display: none !important;
+            }`);
+      }
 
-      //       .ytp-inline-preview-mode .ytp-paid-content-overlay,
-      //         [style="--ytd-rich-shelf-items-count: 4;"]:has(#video-title.ytd-rich-grid-media) #show-more-button .yt-spec-button-shape-next--mono.yt-spec-button-shape-next--text {
-      //          display: none;
-      //       }
+      // Shelves (the row of Shorts on Home and Subscriptions, rows of videos with a title).
+      // A collapsed shelf has only as many items on the page as YouTube counted for one row,
+      // so CSS alone cannot show more. YouTube counts them in "refreshGridLayoutNew": the chosen count replaces its own
+      if (perRow || shortsPerRow) {
+         NOVA.waitSelector('ytd-rich-shelf-renderer')
+            .then(patchShelves);
+      }
 
-      //       #home-page-skeleton .rich-grid-media-skeleton {
-      //           max-width: calc(100%/4 - 16px);
-      //           min-width: 0;
-      //       }
+      function patchShelves(shelf) {
+         const proto = Object.getPrototypeOf(shelf.polymerController || shelf);
+         if (typeof proto?.refreshGridLayoutNew !== 'function' || proto.nova_grid_patched) return;
+         proto.nova_grid_patched = true;
 
-      //       #content.ytd-rich-section-renderer > *.ytd-rich-section-renderer,
-      //         ytd-rich-section-renderer {
-      //           order: -1;
-      //       }
+         const refreshOriginal = proto.refreshGridLayoutNew;
+         proto.refreshGridLayoutNew = function () {
+            const result = refreshOriginal.apply(this, arguments);
+            try {
+               setShelfCount(this);
+            } catch (err) {
+               console.warn('thumbs-grid-count: the shelf is not changed', err);
+            }
+            return result;
+         };
 
-      //       #dismissible.ytd-rich-shelf-renderer {
-      //             border-top: none !important;
-      //         }
+         // the shelves that are already on the page
+         document.body.querySelectorAll('ytd-rich-shelf-renderer')
+            .forEach(el => (el.polymerController || el).refreshGridLayoutNew?.());
+      }
 
-      //       #rich-shelf-header.ytd-rich-shelf-renderer {
-      //             margin: 0px 0 24px 8px;
-      //         }
+      function setShelfCount(shelf) {
+         const host = shelf.hostElement || shelf;
+         if (!pages.includes(host.closest('ytd-browse')?.getAttribute('page-subtype'))) return;
 
-      //       [page-subtype="home"] .yt-core-image--content-mode-scale-aspect-fill {
-      //           object-fit: fill;
-      //       }
+         let count, property = 'elementsPerRow', cssVar = '--ytd-rich-grid-items-per-row';
 
-      //       .ytp-inline-preview-ui .ytp-subtitles-button, .ytp-inline-preview-ui .ytp-mute-button {
-      //           display: block !important;
-      //       }
+         if (shelf.isShortsShelf?.()) {
+            count = shortsPerRow;
+            // without the responsive grid YouTube counts Shorts as "slim" items
+            if (!shelf.useResponsiveGrid) {
+               property = 'slimItemsPerRow';
+               cssVar = '--ytd-rich-grid-slim-items-per-row';
+            }
+         }
+         // posts and games keep the count of YouTube
+         else if (!shelf.isPostShelfRenderer?.() && !shelf.isGameCardShelf?.() && !shelf.isMiniGameCardShelf?.()) {
+            count = perRow;
+         }
 
-      //       .ytp-inline-preview-mode button.ytp-subtitles-button.ytp-button::after {
-      //           margin: 0 8px;
-      //       }`,
-
-         // 5
-         // `.ytd-rich-grid-renderer {
-         //        --ytd-rich-grid-items-per-row: 5;
-         //    }
-
-         //    ytd-rich-grid-row, #contents.ytd-rich-shelf-renderer:has(#video-title.ytd-rich-grid-media) {
-         //        --ytd-rich-grid-item-margin: 4px;
-         //    }
-
-         //    ytd-thumbnail.ytd-rich-grid-media:before, ytd-playlist-thumbnail.ytd-rich-grid-media:before {
-         //        background: none;
-         //    }
-
-         //    ytd-rich-item-renderer {
-         //        margin-bottom: 24px;
-         //    }
-
-         //    #contents.ytd-rich-grid-renderer:not([page-subtype="channels"] #contents.ytd-rich-grid-renderer) {
-         //        width: calc(100% - 3 * 1vw) !important;
-         //    }
-
-         //    #content.ytd-rich-section-renderer {
-         //        margin: 0 2px !important;
-         //    }
-
-         //    #dismissible.ytd-rich-shelf-renderer:not([page-subtype="subscriptions"] #dismissible.ytd-rich-shelf-renderer),
-         //      #dismissed.ytd-rich-shelf-renderer {
-         //        width: calc(100% - .2 * 1vw) !important;
-         //    }
-
-         //    ytd-rich-item-renderer:nth-child(5):has(#video-title.ytd-rich-grid-media)[hidden] {
-         //        display: block !important;
-         //    }
-
-         //    [style="--ytd-rich-shelf-items-count: 5;"] #dismissible.ytd-rich-shelf-renderer:has(#video-title.ytd-rich-grid-media) #show-more-button .yt-spec-button-shape-next--mono.yt-spec-button-shape-next--text {
-         //        display: none;
-         //    }
-
-         //    #home-page-skeleton .rich-grid-media-skeleton {
-         //       max-width: calc(100%/5 - 4px);
-         //       margin: 0 2px 0 2px;
-         //    }`,
-
-         // NOVA.css.push(
-         //    `.ytd-rich-grid-renderer {
-         //       --ytd-rich-grid-items-per-row: ${videosPerRow};
-         //    }
-
-         //    ytd-rich-item-renderer:nth-child(${videosPerRow}):has(#video-title.ytd-rich-grid-media)[hidden] {
-         //       display: block !important;
-         //    }
-
-         //    [style="--ytd-rich-shelf-items-count: ${videosPerRow};"] #dismissible.ytd-rich-shelf-renderer:has(#video-title.ytd-rich-grid-media) #show-more-button .yt-spec-button-shape-next--mono.yt-spec-button-shape-next--text {
-         //       display: none;
-         //    }
-
-         //    #home-page-skeleton .rich-grid-media-skeleton {
-         //       max-width: calc(100%/${videosPerRow} - 8px);
-         //       margin: 0 4px 0 4px;
-         //    }`);
-
-
-      // set size
-      // Solution 1
-      // NOVA.css.push(
-      //    `#contents.ytd-rich-grid-renderer:not([page-subtype="channels"] #contents.ytd-rich-grid-renderer) {
-      //       width: calc(100% - 2.4 * 1vw);
-      //       max-width: calc(var(--ytd-rich-grid-items-per-row) * (var(--ytd-rich-grid-item-max-width) + var(--ytd-rich-grid-item-margin)));
-      //    }`);
-      // // Solution 2
-      // NOVA.css.push(
-      //    `ytd-rich-grid-video-renderer[mini-mode] #video-title.ytd-rich-grid-video-renderer {
-      //       font-size: 1.4rem;
-      //       font-weight: 500;
-      //       line-height: 1.6rem;
-      //    }
-
-      //    #avatar-link.ytd-rich-grid-video-renderer {
-      //       display: none !important;
-      //    }
-
-      /* ytd-playlist-renderer */
-      //    ytd-video-renderer[use-prominent-thumbs] ytd-thumbnail.ytd-video-renderer {
-      //       min-width: 120px !important;
-      //       max-width: 240px !important;
-      //    }`);
-
+         if (count && shelf[property] !== count) {
+            shelf[property] = count;
+            host.style.setProperty(cssVar, count);
+         }
+      }
    },
    options: {
-      thumbs_grid_count: {
+      thumbs_grid_per_row: {
+         _tagName: 'select',
+         label: 'Videos in a row',
+         options: [
+            { label: 'as YouTube', value: 'auto' },
+            { label: '2', value: '2' },
+            { label: '3', value: '3' },
+            { label: '4', value: '4', selected: true },
+            { label: '5', value: '5' },
+            { label: '6', value: '6' },
+            { label: '7', value: '7' },
+            { label: '8', value: '8' },
+            { label: '9', value: '9' },
+            { label: '10', value: '10' },
+         ],
+      },
+      thumbs_grid_shorts_per_row: {
+         _tagName: 'select',
+         label: 'Shorts in a row',
+         options: [
+            { label: 'as YouTube', value: 'auto', selected: true },
+            { label: '3', value: '3' },
+            { label: '4', value: '4' },
+            { label: '5', value: '5' },
+            { label: '6', value: '6' },
+            { label: '7', value: '7' },
+            { label: '8', value: '8' },
+            { label: '9', value: '9' },
+            { label: '10', value: '10' },
+            { label: '12', value: '12' },
+         ],
+      },
+      thumbs_grid_gap: {
+         _tagName: 'select',
+         label: 'Space between videos',
+         options: [
+            { label: 'normal', value: 'normal', selected: true },
+            { label: 'small', value: 'small' },
+            { label: 'large', value: 'large' },
+         ],
+      },
+      thumbs_grid_small_titles: {
          _tagName: 'input',
-         label: 'Add to row',
-         // 'label:zh': '',
-         // 'label:ja': '',
-         // 'label:ko': '',
-         // 'label:vi': '',
-         // 'label:id': '',
-         // 'label:es': '',
-         // 'label:pt': '',
-         // 'label:fr': '',
-         // 'label:it': '',
-         // 'label:tr': '',
-         // 'label:de': '',
-         // 'label:pl': '',
-         // 'label:ua': '',
-         type: 'number',
-         // title: '',
-         placeholder: '1-10',
-         step: 1,
-         min: 1,
-         max: 10,
-         value: 1,
+         label: 'Smaller titles',
+         type: 'checkbox',
+         title: 'Helps long titles fit when there are many videos in a row',
+      },
+      thumbs_grid_hide_avatars: {
+         _tagName: 'input',
+         label: 'Hide channel pictures',
+         type: 'checkbox',
+      },
+      thumbs_grid_on_home: {
+         _tagName: 'input',
+         label: 'Use on Home',
+         type: 'checkbox',
+         checked: true,
+      },
+      thumbs_grid_on_subscriptions: {
+         _tagName: 'input',
+         label: 'Use on Subscriptions',
+         type: 'checkbox',
+         checked: true,
+      },
+      thumbs_grid_on_channels: {
+         _tagName: 'input',
+         label: 'Use on channels',
+         type: 'checkbox',
+         checked: true,
       },
    }
 });

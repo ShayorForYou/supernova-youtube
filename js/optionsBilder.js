@@ -519,15 +519,36 @@ const Opt = {
       });
 
       // state of saving
+      // Open YouTube tabs keep the old settings until they are reloaded. The extension reloads them by the button.
+      // The userscript can not reach other tabs: there it is only said
+      const
+         reloadBtn = document.getElementById('reload_tabs'),
+         canReloadTabs = typeof browser.runtime?.sendMessage == 'function';
+
       document.addEventListener('change', ({ target }) => {
-         if (target.name && target.name != 'tabs') saveStatus.textContent = 'Unsaved changes';
+         if (target.name && target.name != 'tabs') {
+            saveStatus.textContent = 'Unsaved changes';
+            reloadBtn.hidden = true;
+         }
       });
       document.addEventListener('submit', evt => {
-         Promise.resolve().then(() => FormManager.saving).then(() => saveStatus.textContent = 'Saved');
+         Promise.resolve().then(() => FormManager.saving).then(() => {
+            saveStatus.textContent = canReloadTabs ? 'Saved' : 'Saved. Reload YouTube to apply';
+            reloadBtn.hidden = !canReloadTabs;
+         });
 
          if (evt.target?.lang_code.value != Opt.lang_code) {
             Promise.resolve(FormManager.saving).then(() => Opt.openTab('tab-plugins', 'reload_page'));
          }
+      });
+      reloadBtn.addEventListener('click', async () => {
+         reloadBtn.disabled = true;
+         const count = await browser.runtime.sendMessage({ action: 'reload-tabs' }).catch(() => 0);
+         reloadBtn.disabled = false;
+         reloadBtn.hidden = true;
+         saveStatus.textContent = count
+            ? `Reloaded ${count} YouTube ${count == 1 ? 'tab' : 'tabs'}`
+            : 'No open YouTube tabs';
       });
 
       applyFilter();

@@ -87,7 +87,7 @@
       "message": "It is advised to backup your current settings before continuing.\nDelete all settings?"
    },
    "opt_btn_save_settings_tooltip": {
-      "message": "Opened tabs don't change"
+      "message": "Open YouTube tabs change after a reload"
    },
    "opt_btn_api_key_input": {
       "message": "YouTube API key"

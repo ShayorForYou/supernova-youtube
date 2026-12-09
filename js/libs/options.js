@@ -152,6 +152,13 @@ const FormManager = {
          }
       }
 
+      // A switch that is on by default and turned off is not in FormData.
+      // Saved as "false", otherwise the page shows it on again
+      form.querySelectorAll('input[type=checkbox][checked]:not(:checked):not(:disabled)')
+         .forEach(el => {
+            if (el.name && !newSettings.hasOwnProperty(el.name)) newSettings[el.name] = false;
+         });
+
       // promise. Wait for it before reloading the page
       this.saving = Promise.resolve(Storage.setParams(newSettings, storageMethod))
          .catch(err => {
