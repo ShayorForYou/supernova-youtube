@@ -118,9 +118,11 @@ window.nova_plugins.push({
          },
 
          set(arr) {
-            document.title = arr
+            const title = arr
                .filter(Boolean) // filter null/undefined
                .join(this.strSplit);
+            // "timeupdate" comes about 4 times per second, the text changes once per second
+            if (document.title !== title) document.title = title;
          },
       };
 

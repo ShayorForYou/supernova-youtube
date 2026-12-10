@@ -106,7 +106,7 @@ window.nova_plugins.push({
             sOld = sCurr;
             scrollTop_btn.style.visibility = sCurr ? 'visible' : 'hidden';
             // console.debug('visibility:', scrollTop_btn.style.visibility);
-         });
+         }, { passive: true });
       }
 
    },

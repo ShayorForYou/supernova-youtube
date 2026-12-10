@@ -126,7 +126,7 @@ window.nova_plugins.push({
                   return;
                }
 
-               (document.getElementById(SELECTOR_ID) || (function () {
+               const el = document.getElementById(SELECTOR_ID) || (function () {
                   const el = document.createElement('span');
                   el.id = SELECTOR_ID;
                   container.after(el);
@@ -135,8 +135,9 @@ window.nova_plugins.push({
                   // 62.88 % slower
                   // container.insertAdjacentHTML('afterend', NOVA.createSafeHTML(`&nbsp;<span id="${SELECTOR_ID}">${text}</span>`));
                   // return document.getElementById(SELECTOR_ID);
-               })())
-                  .textContent = ' ' + text;
+               })();
+               // "timeupdate" comes about 4 times per second. A write changes the page even with the same text
+               if (el.textContent !== ' ' + text) el.textContent = ' ' + text;
             }
 
          });

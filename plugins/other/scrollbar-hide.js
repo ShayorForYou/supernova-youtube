@@ -52,17 +52,17 @@ window.nova_plugins.push({
          window.addEventListener('scroll', function blink() {
             if (NOVA.currentPage != 'watch') return;
 
-            if (document.documentElement.scrollHeight > window.innerHeight) {
-
-               if (document.documentElement.hasAttribute(HIDE_SCROLL_ATTR)) {
-                  document.documentElement.removeAttribute(HIDE_SCROLL_ATTR); // remove
-               }
-               if (typeof blink.fadeTimeout === 'number') clearTimeout(blink.fadeTimeout); // reset timeout
-               blink.fadeTimeout = setTimeout(() => {
-                  document.documentElement.setAttribute(HIDE_SCROLL_ATTR, true); // add
-               }, 700); // 700ms
+            // the page height is read once at the start of a scroll, not on every event:
+            // reading it makes the browser compute the layout
+            if (document.documentElement.hasAttribute(HIDE_SCROLL_ATTR)) {
+               if (document.documentElement.scrollHeight <= window.innerHeight) return;
+               document.documentElement.removeAttribute(HIDE_SCROLL_ATTR); // remove
             }
-         });
+            if (typeof blink.fadeTimeout === 'number') clearTimeout(blink.fadeTimeout); // reset timeout
+            blink.fadeTimeout = setTimeout(() => {
+               document.documentElement.setAttribute(HIDE_SCROLL_ATTR, true); // add
+            }, 700); // 700ms
+         }, { passive: true });
       }
 
       // if (user_settings.scrollbar_hide_livechat && NOVA.currentPage.includes('live_chat')) {

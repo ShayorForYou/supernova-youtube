@@ -38,13 +38,10 @@ window.nova_plugins.push({
 
             // global
             NOVA.css.push(
+               // no colors of its own on hover: the buttons look like the buttons of the player
                `${SELECTOR_BTN} {
                   user-select: none;
-                  /*padding: 5px;
-                  width: 25px;*/
-               }
-               ${SELECTOR_BTN}:hover { color: #66afe9 !important; }
-               ${SELECTOR_BTN}:active { color: #2196f3 !important; }`);
+               }`);
 
             // custon tooltip (with animation)
             // NOVA.css.push(
@@ -69,24 +66,7 @@ window.nova_plugins.push({
             //    ${SELECTOR_BTN}[tooltip]:hover::before {
             //       --scale: 1
             //    }`);
-            NOVA.css.push(
-               `${SELECTOR_BTN}[tooltip]:hover::before {
-                  content: attr(tooltip);
-                  position: absolute;
-                  top: -3em;
-                  transform: translateX(-30%);
-                  line-height: normal;
-                  background-color: rgba(28,28,28,.9);
-                  border-radius: .3em;
-                  padding: 5px 9px;
-                  color: white;
-                  font-weight: bold;
-                  white-space: nowrap;
-               }
-               /* for embed */
-               html[data-cast-api-enabled] ${SELECTOR_BTN}[tooltip]:hover::before {
-                  font-weight: normal;
-               }`);
+            NOVA.css.menu(); // also the hint of the buttons
 
             if (user_settings.player_buttons_custom_autohide) {
                NOVA.css.push(
@@ -816,6 +796,7 @@ window.nova_plugins.push({
                      watchLaterBtn.addEventListener('click', () => {
                         watchLaterDefault.click();
                         renderIcon(); // render loading (.ytp-spinner)
+                        let tries = 0;
                         const waitStatus = setInterval(() => {
                            // console.debug('wait svg. Current show div '.ytp-spinner'
                            // <div class="ytp-spinner-container">
@@ -828,7 +809,7 @@ window.nova_plugins.push({
                            //       </div>
                            //    </div>
                            // </div>
-                           if (watchLaterDefault.querySelector('svg')) {
+                           if (watchLaterDefault.querySelector('svg') || ++tries > 50) { // 5s at most
                               // console.debug('svg ready');
                               clearInterval(waitStatus);
                               renderIcon();
@@ -976,7 +957,6 @@ window.nova_plugins.push({
                   qualityContainerBtn = document.createElement('a'),
                   // list <ul>
                   SELECTOR_QUALITY_LIST_ID = SELECTOR_QUALITY_CLASS_NAME + '-list',
-                  SELECTOR_QUALITY_LIST = '#' + SELECTOR_QUALITY_LIST_ID,
                   listQuality = document.createElement('ul'),
                   // btn <span>
                   SELECTOR_QUALITY_TITLE_ID = SELECTOR_QUALITY_CLASS_NAME + '-title',
@@ -989,7 +969,7 @@ window.nova_plugins.push({
                      hd1440: { label: '1440p', badge: 'QHD' },
                      hd1080: { label: '1080p', badge: 'FHD' },
                      // hd720: { label: '720p', badge: 'HD' },
-                     hd720: { label: '720p', badge: 'ᴴᴰ' },
+                     hd720: { label: '720p', badge: 'HD' },
                      large: { label: '480p' },
                      medium: { label: '360p' },
                      small: { label: '240p' },
@@ -997,65 +977,24 @@ window.nova_plugins.push({
                      auto: { label: 'auto' },
                   };
 
+               NOVA.css.menu();
                NOVA.css.push(
-                  SELECTOR_QUALITY + ` {
-                     overflow: visible !important;
-                     position: relative;
-                     text-align: center !important;
-                     vertical-align: top;
-                     font-weight: bold;
+                  `${SELECTOR_QUALITY} {
+                     display: inline-flex !important;
+                     align-items: center;
+                     justify-content: center;
+                     width: auto !important;
+                     min-width: 48px;
+                     padding: 0 6px !important;
+                     font-weight: 500;
+                     text-decoration: none;
                   }
-
-                  ${SELECTOR_QUALITY_LIST} {
-                     position: absolute;
-                     bottom: 2.5em !important;
-                     left: -2.2em;
-                     list-style: none;
-                     padding-bottom: 1.5em !important;
-                     z-index: ${1 + Math.max(NOVA.css.get('.ytp-progress-bar', 'z-index'), 31)};
-                  }
-
-                  /* for embed */
-                  html[data-cast-api-enabled] ${SELECTOR_QUALITY_LIST} {
-                     margin: 0;
-                     padding: 0;
-                     bottom: 3.3em;
-                     /* --yt-spec-brand-button-background: #c00; */
-                  }
-
                   /* fix for fullscreen mode */
                   .ytp-big-mode .ytp-menuitem-toggle-checkbox {
                      width: 3.5em;
                      height: 1.6em;
-                  }
-
-                  ${SELECTOR_QUALITY}:not(:hover) ${SELECTOR_QUALITY_LIST} {
-                     display: none;
-                  }
-
-                  ${SELECTOR_QUALITY_LIST} li {
-                     cursor: pointer;
-                     white-space: nowrap;
-                     line-height: 1.4;
-                     background-color: rgba(28, 28, 28, 0.9);
-                     margin: .3em 0;
-                     padding: .5em 3em;
-                     border-radius: .3em;
-                     color: white;
-                  }
-
-                  ${SELECTOR_QUALITY_LIST} li .quality-menu-item-label-badge {
-                     position: absolute;
-                     right: 1em;
-                     width: 1.7em;
-                  }
-
-                  ${SELECTOR_QUALITY_LIST} li.active { background-color: #720000; }
-                  ${SELECTOR_QUALITY_LIST} li.disable { color: #666; }
-                  ${SELECTOR_QUALITY_LIST} li:hover:not(.active) { background-color: #c00; }`);
-               // ${SELECTOR_QUALITY_LIST} li:hover:not(.active) { background-color: var(--yt-spec-brand-button-background); }`);
-               // container <a>
-               qualityContainerBtn.classList.add('ytp-button', SELECTOR_BTN_CLASS_NAME, SELECTOR_QUALITY_CLASS_NAME);
+                  }`);
+               qualityContainerBtn.classList.add('ytp-button', SELECTOR_BTN_CLASS_NAME, SELECTOR_QUALITY_CLASS_NAME, 'nova-player-menu-btn');
                // btn <span>
                qualityLabelBtn.id = SELECTOR_QUALITY_TITLE_ID;
                // qualityLabelBtn.title = 'Change quality';
@@ -1063,6 +1002,7 @@ window.nova_plugins.push({
                qualityLabelBtn.textContent = qualityFormatList[movie_player.getPlaybackQuality()]?.label || '[N/A]';
                // list <ul>
                listQuality.id = SELECTOR_QUALITY_LIST_ID;
+               listQuality.className = 'nova-player-menu nova-player-menu-checks';
 
                qualityContainerBtn.prepend(qualityLabelBtn);
                qualityContainerBtn.append(listQuality);
@@ -1100,7 +1040,7 @@ window.nova_plugins.push({
                               qualityItem.textContent = qualityData.label;
                               if (badge = qualityData.badge) {
                                  const labelBadge = document.createElement('span');
-                                 labelBadge.className = 'quality-menu-item-label-badge';
+                                 labelBadge.className = 'quality-menu-item-label-badge nova-player-menu-detail';
                                  labelBadge.textContent = badge;
                                  qualityItem.append(labelBadge);
                                  // qualityItem.insertAdjacentElement('beforeend', labelBadge);
@@ -1187,7 +1127,8 @@ window.nova_plugins.push({
 
                      const formatLength = user_settings.player_buttons_custom_clock_seconds ? 8 : 5;
                      const time = new Date().toTimeString().slice(0, formatLength);
-                     clockEl.textContent = time;
+                     // a write changes the page even with the same text, and wakes up the page watchers
+                     if (clockEl.textContent !== time) clockEl.textContent = time;
                   }, 1000); // 1sec
                }
             }
@@ -1402,7 +1343,7 @@ window.nova_plugins.push({
          // 'label:de': 'Tasten',
          'label:pl': 'Przyciski',
          // 'label:ua': 'Кнопки',
-         title: '[Ctrl+Click] to select several',
+         title: 'Click to choose or clear',
          // 'title:zh': '[Ctrl+Click] 选择多个',
          // 'title:ja': '「Ctrl+Click」して、いくつかを選択します',
          // 'title:ko': '[Ctrl+Click] 여러 선택',

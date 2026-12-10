@@ -91,10 +91,12 @@ window.nova_plugins.push({
                   api_key: user_settings['user-api-key'],
                })
                   .then(res => {
+                     // no answer, or an error: the speeds saved before stay
+                     if (!Array.isArray(res?.items)) return reCalcOverlayTime(channelsSpeed || {});
                      let newStorage = {};
-                     res?.items?.forEach(item => {
+                     res.items.forEach(item => {
                         const channelSpeedData = customChannels[item.id]?.speed;
-                        if (channelSpeedData) newStorage[item.snippet.customUrl.toLowerCase()] = channelSpeedData;
+                        if (channelSpeedData && item.snippet?.customUrl) newStorage[item.snippet.customUrl.toLowerCase()] = channelSpeedData;
                      });
                      channelsSpeed = newStorage;
                      localStorage.setItem(NOVA.storage_obj_manager.STORAGE_NAME_SPEED, JSON.stringify(newStorage));

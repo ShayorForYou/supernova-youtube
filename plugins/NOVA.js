@@ -103,10 +103,10 @@ const NOVA = {
    // Before, each wait had its own observer: with a dozen of plugins the browser made a copy of every change
    // of the page for each of them.
    _pageWatch: {
-      jobs: new Set(), // { check(): void, attributes: boolean }
+      jobs: new Set(), // { check(): void, attributes?: string[] }
       observer: null,
       observing: false,
-      withAttributes: false,
+      attrKey: '', // the attributes observed now, joined
       timer: null,
 
       add(job) {
@@ -118,25 +118,38 @@ const NOVA = {
             document.addEventListener('visibilitychange', () => this.schedule());
             window.addEventListener('load', () => this.schedule());
          }
-         else if (this.observing && (this.withAttributes || !job.attributes)) return;
-
-         this.withAttributes ||= Boolean(job.attributes);
-         this.observing = true;
-         // called again for the same target: replaces the options
-         this.observer.observe(document, {
-            childList: true, // observe direct children
-            subtree: true, // and lower descendants too
-            attributes: this.withAttributes,
-         });
+         this.observe();
       },
 
       remove(job) {
          this.jobs.delete(job);
 
-         if (!this.jobs.size && this.observing) {
-            this.observer.disconnect();
-            this.observing = this.withAttributes = false;
+         if (!this.jobs.size) {
+            if (this.observing) this.observer.disconnect();
+            this.observing = false;
+            this.attrKey = '';
+            return;
          }
+         this.observe();
+      },
+
+      // Only the attributes named in the selectors are observed. Observing all of them made the page check
+      // run 10 times per second during playback: the player changes "style", "class" and "aria-*" all the time.
+      observe() {
+         const names = new Set();
+         for (const job of this.jobs) job.attributes?.forEach(name => names.add(name));
+
+         const key = [...names].sort().join(' ');
+         if (this.observing && key === this.attrKey) return;
+
+         this.attrKey = key;
+         this.observing = true;
+         // called again for the same target: replaces the options
+         this.observer.observe(document, {
+            childList: true, // observe direct children
+            subtree: true, // and lower descendants too
+            ...(names.size && { attributes: true, attributeFilter: [...names] }),
+         });
       },
 
       // all jobs look at the page together, not more often than 10 times per second
@@ -411,7 +424,11 @@ const NOVA = {
       if (!selectors.length) return;
 
       const job = {
-         attributes: true, // a selector may depend on an attribute. And "attr_mark" is an attribute
+         // the attributes the selectors depend on ("[collapsed]", ":not([hidden])"). Not "attr_mark": it is set here.
+         // Not "class" and "style": they change many times per second during playback, and the elements are
+         // added to the page with them already set
+         attributes: [...new Set(selectors.flatMap(selector => [...selector.matchAll(/\[\s*([\w-]+)/g)].map(m => m[1])))]
+            .filter(name => name !== attr_mark && name !== 'class' && name !== 'style'),
          check() {
             selectors.forEach(selector => {
                // Add attribute mark to selector if provided
@@ -505,6 +522,131 @@ const NOVA = {
     * @return {void}
    */
    css: {
+      // One look for the menus of the player buttons (quality, download), like the menus of the player itself.
+      // The button gets "nova-player-menu-btn", its list "nova-player-menu"; a detail in a row is "nova-player-menu-detail"
+      menu() {
+         if (this.menuAdded) return;
+         this.menuAdded = true;
+         const zIndex = 1 + Math.max(+NOVA.css.get('.ytp-progress-bar', 'z-index') || 0, 31);
+         this.push(
+            `.nova-player-menu-btn {
+               position: relative;
+               overflow: visible !important;
+            }
+            /* the gap between the button and the menu keeps it open */
+            .nova-player-menu-btn:hover::after {
+               content: '';
+               position: absolute;
+               inset: auto 0 100% 0;
+               height: 14px;
+            }
+            /* an open menu is over the big play button of a paused video (the controls are under it) */
+            .ytp-chrome-bottom:has(.nova-player-menu-btn:is(:hover, :focus-within) .nova-player-menu:not(:empty)) {
+               z-index: 70;
+            }
+            .nova-player-menu-btn:not(:hover, :focus-within) .nova-player-menu,
+            .nova-player-menu:empty {
+               display: none;
+            }
+            .nova-player-menu {
+               position: absolute;
+               right: 0;
+               bottom: calc(100% + 12px) !important;
+               z-index: ${zIndex};
+               box-sizing: border-box;
+               min-width: 180px;
+               max-height: 55vh;
+               margin: 0 !important;
+               padding: 8px 0 !important;
+               overflow-y: auto;
+               overscroll-behavior: contain;
+               scrollbar-width: thin;
+               scrollbar-color: rgba(255, 255, 255, .3) transparent;
+               list-style: none;
+               background-color: rgba(28, 28, 28, .9);
+               backdrop-filter: blur(12px);
+               border-radius: 12px;
+               box-shadow: 0 6px 24px rgba(0, 0, 0, .35);
+               color: #eee;
+               font: 500 13px/1.3 "YouTube Sans", Roboto, Arial, sans-serif;
+               text-align: left;
+               text-shadow: none;
+            }
+            .nova-player-menu li {
+               position: relative;
+               display: flex;
+               align-items: center;
+               justify-content: space-between;
+               gap: 20px;
+               min-height: 36px;
+               margin: 0;
+               padding: 0 16px;
+               white-space: nowrap;
+               cursor: pointer;
+               background: none;
+               border-radius: 0;
+            }
+            .nova-player-menu li:hover { background-color: rgba(255, 255, 255, .1); }
+            .nova-player-menu .nova-player-menu-detail {
+               color: rgba(255, 255, 255, .55);
+               font-size: 12px;
+               font-weight: 400;
+            }
+            /* the chosen row: a check and the accent */
+            .nova-player-menu.nova-player-menu-checks li { padding-left: 40px; }
+            .nova-player-menu li.active { color: #3ea6ff; cursor: default; }
+            .nova-player-menu li.active::before {
+               content: '';
+               position: absolute;
+               left: 14px;
+               width: 16px;
+               height: 16px;
+               background-color: currentColor;
+               mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3 3 7-7' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat center / contain;
+            }
+            .nova-player-menu li.disable { color: rgba(255, 255, 255, .35); cursor: default; }
+            .nova-player-menu li.active:hover,
+            .nova-player-menu li.disable:hover,
+            .nova-player-menu li.note:hover { background: none; }
+            /* a note above the rows */
+            .nova-player-menu li.note {
+               min-height: 0;
+               margin-bottom: 6px;
+               padding: 4px 16px 10px;
+               white-space: normal;
+               contain: inline-size; /* as wide as the rows, not wider */
+               color: #f2c46d;
+               font-size: 12px;
+               font-weight: 400;
+               cursor: default;
+               border-bottom: 1px solid rgba(255, 255, 255, .12);
+            }
+            .ytp-big-mode .nova-player-menu { font-size: 16px; min-width: 220px; }
+            .ytp-big-mode .nova-player-menu li { min-height: 44px; }
+
+            /* the hint of a player button */
+            .nova-right-custom-button [tooltip]:hover::before,
+            .nova-right-custom-button[tooltip]:hover::before {
+               content: attr(tooltip);
+               position: absolute;
+               bottom: calc(100% + 12px);
+               left: 50%;
+               transform: translateX(-50%);
+               padding: 6px 10px;
+               background-color: rgba(28, 28, 28, .9);
+               border-radius: 8px;
+               color: #fff;
+               font: 500 12px/1.3 "YouTube Sans", Roboto, Arial, sans-serif;
+               white-space: nowrap;
+               pointer-events: none;
+            }
+            /* not over the open menu */
+            .nova-player-menu-btn:has(.nova-player-menu:not(:empty)) [tooltip]::before,
+            .nova-player-menu-btn:has(.nova-player-menu:not(:empty))[tooltip]::before {
+               display: none;
+            }`);
+      },
+
       push(css = required(), selector, is_important) {
          // console.debug('css\n', ...arguments);
          if (typeof css === 'object') {
@@ -2160,59 +2302,58 @@ const NOVA = {
    },
 
    request: (() => {
-      let err;
+      // A problem of the key itself (wrong, out of quota, API off) is the same for every request:
+      // it is reported once, and the key is not sent again until the page reloads
+      const KEY_REASONS = ['keyInvalid', 'keyExpired', 'quotaExceeded', 'dailyLimitExceeded', 'rateLimitExceeded',
+         'accessNotConfigured', 'forbidden', 'ipRefererBlocked', 'API_KEY_INVALID', 'API_KEY_SERVICE_BLOCKED'];
+      let keyError;
 
       return {
          /**
           * @param  {string} request
           * @param  {object} params
           * @param  {string*} api_key
-          * @return {object}
+          * @return {object} the answer, or {code, reason, error} about a failure, or nothing
          */
          async API({ request = required(), params = required(), api_key }) {
-            // fix - Failed to read the 'localStorage' property from 'Window': Access is denied for this document.
-            // if (!api_key && !window?.localStorage) return;
-
-            // NOVA.log('request.API:', ...arguments); // err
-            // console.debug('API:', ...arguments);
             // The key of the user only (settings: "YouTube API key")
+            api_key = api_key?.trim();
             if (!api_key) {
                console.warn('YouTube API key is not set. Add your key in the settings to use:', request);
                return;
             }
+            if (keyError) {
+               console.warn('YouTube API key is not used again on this page:', keyError.reason, request);
+               return;
+            }
 
-            // combine GET
             const query = Object.keys(params)
                .map(k => encodeURIComponent(k) + '=' + encodeURIComponent(params[k]))
                .join('&');
-
             const URL = `https://www.googleapis.com/youtube/v3/${request}?${query}&key=` + encodeURIComponent(api_key);
-            // console.debug('URL', URL);
-            // request
-            return await NOVA.fetch(URL)
-               // .then(response => response.json())
-               .then(json => {
-                  if (!json?.error && Object.keys(json).length) return json;
-                  console.warn('used key:', NOVA.queryURL.get('key', URL));
-                  if (json?.error && Object.keys(json.error).length) {
-                     throw new Error(JSON.stringify(json?.error));
-                  }
-               })
-               .catch(error => {
-                  console.error(`Request API failed:${URL}\n${error}`);
-                  if (error?.message && (err = JSON.parse(error?.message))) {
-                     return {
-                        'code': err.code,
-                        'reason': err.errors?.length && err.errors[0].reason,
-                        'error': err.message,
-                     };
-                  }
-                  // alert('Problems with the YouTube API:'
-                  //    + '\n' + error?.message
-                  //    + '\n\nIf this error is repeated:'
-                  //    + '\n - Disconnect the plugins that need it'
-                  //    + '\n - Update your YouTube API KEY');
-               });
+
+            let json;
+            try {
+               json = await NOVA.fetch(URL);
+            }
+            catch (error) { // no network, blocked request, a page that is not JSON
+               console.error(`YouTube API request failed: ${request}\n${error}`);
+               return { code: 0, reason: 'network', error: error?.message || String(error) };
+            }
+
+            if (json && !json.error && Object.keys(json).length) return json;
+
+            // {"error": {"code": 403, "message": "...", "errors": [{"reason": "quotaExceeded"}], "details": [{"reason": "API_KEY_INVALID"}]}}
+            const err = json?.error || {};
+            const reason = err.errors?.[0]?.reason || err.details?.find(d => d.reason)?.reason || err.status || 'empty';
+            const result = { code: err.code || 0, reason, error: err.message || 'Empty answer from the YouTube API' };
+            console.error(`YouTube API error: ${request} [${result.code}] ${reason}\n${result.error}`);
+
+            if (KEY_REASONS.includes(reason) || /api key/i.test(result.error)) {
+               keyError = result;
+               result.error = 'Check your YouTube API key in the settings: ' + result.error;
+            }
+            return result;
          },
       };
 

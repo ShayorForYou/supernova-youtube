@@ -38,7 +38,6 @@ window.nova_plugins.push({
    // 'title:ua': '',
    // 'plugins-conflict': 'details-buttons',
    _runtime: user_settings => {
-      let storage, data, result;
 
 
       // alt1 - https://greasyfork.org/en/scripts/436115-return-youtube-dislike
@@ -55,124 +54,113 @@ window.nova_plugins.push({
 
       const
          CACHE_PREFIX = 'nova-dislikes-count:',
-         SELECTOR_ID = 'nova-dislikes-count';
+         SELECTOR_ID = 'nova-dislikes-count',
+         // the visible button under the video. There are other (hidden) dislike buttons: in the player and in an old layout
+         SELECTOR_BTN = 'ytd-watch-metadata #actions dislike-button-view-model button';
 
-      // on page init
-      NOVA.waitSelector('#actions dislike-button-view-model button', { destroy_after_page_leaving: true })
-         .then(el => setDislikeCount(el));
+      let shown; // { videoId, text, fullText } of the open video
+      let metadataObserver;
 
-      NOVA.runOnPageLoad(() => {
-         if (NOVA.currentPage != 'watch') return;
-         // on page update
-         document.addEventListener('yt-action', dislikeIsUpdated);
-      });
-
-      // document.addEventListener('yt-navigate-finish', () => {
-      //    NOVA.waitSelector('#actions dislike-button-view-model button', { destroy_after_page_leaving: true })
-      //       .then(el => setDislikeCount(el));
-      // });
-
-      function dislikeIsUpdated(evt) {
+      NOVA.runOnPageLoad(async () => {
          if (NOVA.currentPage != 'watch') return;
 
-         // console.debug(evt.detail?.actionName);
-         switch (evt.detail?.actionName) {
-            case 'yt-set-active-panel-item-action':
-            case 'yt-reload-continuation-items-command':
-               // console.debug(evt.detail?.actionName); // flltered
-               document.removeEventListener('yt-action', dislikeIsUpdated); // stop listener
-
-               NOVA.waitSelector('#actions dislike-button-view-model button', { destroy_after_page_leaving: true })
-                  .then(el => setDislikeCount(el));
-               break;
-         }
-      }
-
-      async function setDislikeCount(container = required()) {
-         // console.debug('setDislikeCount:', ...arguments);
          const videoId = NOVA.queryURL.get('v') || movie_player.getVideoData().video_id;
          if (!videoId) return console.error('return-dislike videoId: empty', videoId);
 
-         container.style.width = 'auto'; // fix width
+         // the count of the previous video
+         shown = null;
+         document.querySelectorAll(`[id="${SELECTOR_ID}"]`).forEach(el => el.remove());
 
-         // has in cache
-         if (storage = sessionStorage.getItem(CACHE_PREFIX + videoId)) {
-            insertToHTML({ 'data': JSON.parse(storage), 'container': container });
-         }
-         else if (data = await getDislikeCount()) {
-            insertToHTML({ 'data': data, 'container': container });
-         }
+         const data = getFromCache(videoId) || await getDislikeCount(videoId);
+         // another video was opened meanwhile, or no answer
+         if (!data || videoId !== (NOVA.queryURL.get('v') || movie_player.getVideoData().video_id)) return;
 
-         async function getDislikeCount() {
-            const videoId = NOVA.queryURL.get('v') || movie_player.getVideoData().video_id;
-            // https://www.returnyoutubedislike.com/docs/fetching
-            const fetchAPI = () => NOVA.fetch(`https://returnyoutubedislikeapi.com/votes?videoId=${videoId}`,
-               {
-                  method: 'GET', // *GET, POST, PUT, DELETE, etc.
-                  // mode: 'no-cors', // no-cors, *cors, same-origin
-                  headers: { 'Content-Type': 'application/json' }, // 'Content-Type': 'application/x-www-form-urlencoded',
-               }
-            )
-               // "NOVA.fetch" gives the parsed answer (or nothing if the request failed), not a Response
-               // {
-               //    "id": "XXX",
-               //    "dateCreated": "2023-06-26T06:33:35.635172Z",
-               //    "likes": 98,
-               //    "dislikes": 0,
-               //    "rating": 5,
-               //    "viewCount": 679,
-               //    "deleted": false
-               // }
-               .then(json => json?.dislikes && ({ 'likes': json.likes, 'dislikes': json.dislikes }))
-               .catch(error => {
-                  // mute console warn
-                  // console.warn(`returnyoutubedislikeapi: failed fetching skipSegments for ${ videoId }, reason: ${ error } `)
-                  // throw new Error(`API returnyoutubedislikeapi: failed fetching: ${error}`);
-               });
+         const
+            number = NOVA.numberFormat.abbr(data.dislikes),
+            percent = Math.trunc(data.dislikes * 100 / ((data.likes + data.dislikes) || 1)), // disliked
+            fullText = `${number} (${percent}%)`;
 
-            if (result = await fetchAPI()) {
-               // console.debug('result getDislikeCount', result);
-               sessionStorage.setItem(CACHE_PREFIX + videoId, JSON.stringify(result));
-               return result;
-            }
-         }
+         shown = {
+            videoId,
+            fullText,
+            text: user_settings.return_dislike_percent_hide ? number : fullText,
+         };
+         render();
+         keepRendered();
+      });
 
-         function insertToHTML({ data = required(), container = required() }) {
-            // console.debug('insertToHTML', ...arguments);
-            if (!(container instanceof HTMLElement)) {
-               console.error('Container is not an HTMLElement:', container);
-               return;
-            }
+      // YouTube draws the buttons again for a new video and after some actions: the count is put back.
+      // The observer looks only at the block under the video
+      function keepRendered() {
+         if (metadataObserver) return;
 
-            // const percent = Math.trunc(data.likes * 100 / (data.likes + data.dislikes)); // liked
-            const percent = Math.trunc(data.dislikes * 100 / (data.likes + data.dislikes)); // disliked
-            const text = `${NOVA.numberFormat.abbr(data.dislikes)} (${percent}%)`;
-
-            (document.getElementById(SELECTOR_ID) || (function () {
-               const el = document.createElement('span');
-               el.id = SELECTOR_ID;
-               el.classList.add('style-scope', 'yt-formatted-string', 'bold');
-               // el.style.cssText = 'text-overflow: ellipsis; overflow: visible; white-space: nowrap; padding-left: 3px;';
-               Object.assign(el.style, {
-                  'text-overflow': 'ellipsis',
-                  overflow: 'visible',
-                  'white-space': 'nowrap',
-                  'padding-left ': '3px',
-               });
-               return container.appendChild(el);
-               // container.insertAdjacentElement('beforeend', el);
-               // return el;
-               // 62.88 % slower
-               // container.insertAdjacentHTML('beforeend', NOVA.createSafeHTML(
-               //    `<span id="${SELECTOR_ID}" style="text-overflow:ellipsis; overflow:visible; white-space:nowrap; padding-left:3px;">${text}</span>`));
-               // return document.getElementById(SELECTOR_ID);
-            })())
-               .textContent = text;
-
-            container.title = text;
-         }
-
+         NOVA.waitSelector('ytd-watch-metadata')
+            .then(metadata => {
+               if (metadataObserver) return;
+               metadataObserver = new MutationObserver(render);
+               metadataObserver.observe(metadata, { childList: true, subtree: true });
+               render(); // the buttons may be there already
+            });
       }
 
+      function render() {
+         if (!shown || NOVA.currentPage != 'watch') return;
+
+         const btn = document.body.querySelector(SELECTOR_BTN);
+         if (!btn) return;
+
+         let el = btn.querySelector(`#${SELECTOR_ID}`);
+         if (!el) {
+            // left in another button
+            document.querySelectorAll(`[id="${SELECTOR_ID}"]`).forEach(old => old.remove());
+
+            el = document.createElement('span');
+            el.id = SELECTOR_ID;
+            el.classList.add('style-scope', 'yt-formatted-string', 'bold');
+            Object.assign(el.style, {
+               'text-overflow': 'ellipsis',
+               overflow: 'visible',
+               'white-space': 'nowrap',
+               'padding-left': '3px',
+            });
+            btn.append(el);
+            btn.style.width = 'auto'; // fix width
+         }
+         // only real changes: a write changes the page and calls this observer again
+         if (el.textContent !== shown.text) el.textContent = shown.text;
+         if (btn.title !== shown.fullText) btn.title = shown.fullText; // the percentage stays in the tooltip
+      }
+
+      function getFromCache(videoId) {
+         try {
+            return JSON.parse(sessionStorage.getItem(CACHE_PREFIX + videoId));
+         } catch {
+            return null;
+         }
+      }
+
+      async function getDislikeCount(videoId) {
+         // https://www.returnyoutubedislike.com/docs/fetching
+         // "NOVA.fetch" gives the parsed answer (or nothing if the request failed), not a Response
+         const json = await NOVA.fetch(`https://returnyoutubedislikeapi.com/votes?videoId=${videoId}`, {
+            method: 'GET',
+            headers: { 'Content-Type': 'application/json' },
+         }).catch(() => null);
+
+         if (!Number.isFinite(json?.dislikes)) return;
+
+         const result = { 'likes': json.likes, 'dislikes': json.dislikes };
+         sessionStorage.setItem(CACHE_PREFIX + videoId, JSON.stringify(result));
+         return result;
+      }
+
+   },
+   options: {
+      return_dislike_percent_hide: {
+         _tagName: 'input',
+         label: 'Hide percentage',
+         type: 'checkbox',
+         title: 'Show only the number of dislikes',
+      },
    },
 });

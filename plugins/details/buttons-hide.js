@@ -266,7 +266,7 @@ window.nova_plugins.push({
          // 'label:de': '',
          // 'label:pl': '',
          // 'label:ua': '',
-         title: '[Ctrl+Click] to select several',
+         title: 'Click to choose or clear',
          // 'title:zh': '[Ctrl+Click] 选择多个',
          // 'title:ja': '「Ctrl+Click」して、いくつかを選択します',
          // 'title:ko': '[Ctrl+Click] 여러 선택',

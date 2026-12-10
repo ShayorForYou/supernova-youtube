@@ -518,6 +518,22 @@ const Opt = {
          }
       });
 
+      // A list of several choices: a click chooses or clears one row and keeps the others, as check boxes do.
+      // Without it a click clears all the other rows, and [Ctrl+Click] is needed to keep them
+      document.addEventListener('mousedown', evt => {
+         const option = evt.target.closest?.('select[multiple] > option');
+         if (!option || evt.button !== 0 || evt.shiftKey || option.disabled) return;
+
+         evt.preventDefault();
+         const select = option.parentElement;
+         const scrollTop = select.scrollTop;
+         option.selected = !option.selected;
+         select.focus({ preventScroll: true });
+         select.scrollTop = scrollTop;
+         select.dispatchEvent(new Event('input', { bubbles: true }));
+         select.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+
       // state of saving
       // Open YouTube tabs keep the old settings until they are reloaded. The extension reloads them by the button.
       // The userscript can not reach other tabs: there it is only said

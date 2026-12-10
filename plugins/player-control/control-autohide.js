@@ -125,7 +125,7 @@ window.nova_plugins.push({
       function fixControlFreeze(ms = 2000) { // copy of the function in plugin [player-control-below]
          // console.debug('fixControlFreeze', ms);
          // reset timeout
-         if (typeof fixControlFreeze.intervalId === 'number') clearTimeout(fixControlFreeze.intervalId);
+         if (typeof fixControlFreeze.intervalId === 'number') clearInterval(fixControlFreeze.intervalId);
          fixControlFreeze.intervalId = setInterval(() => {
             if (NOVA.currentPage != 'watch' && NOVA.currentPage != 'embed') return;
 

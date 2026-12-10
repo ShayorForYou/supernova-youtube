@@ -40,7 +40,6 @@ window.nova_plugins.push({
       const
          // container <a>
          SELECTOR_BTN_ID = 'nova-channels-state',
-         SELECTOR_BTN = '#' + SELECTOR_BTN_ID,
          SELECTOR_BTN_CLASS_NAME = 'nova-right-custom-button', // same class in "player-buttons-custom" plugin
          // list <ul>
          SELECTOR_BTN_LIST_ID = SELECTOR_BTN_CLASS_NAME + '-list',
@@ -66,12 +65,13 @@ window.nova_plugins.push({
                // NOVA.storage_obj_manager.STORAGE_NAME = CACHE_PREFIX + channelId;
 
                if (btn = document.getElementById(SELECTOR_BTN_ID)) {
+                  document.getElementById(SELECTOR_BTN_LIST_ID)?.remove(); // the list of the previous video
                   btn.append(genList());
                }
                else {
                   const btn = document.createElement('button');
                   btn.id = SELECTOR_BTN_ID;
-                  btn.classList.add('ytp-button');
+                  btn.classList.add('ytp-button', 'nova-player-menu-btn');
                   // collapse in menu
                   if (!user_settings.player_buttons_custom_autohide
                      || (user_settings.player_buttons_custom_autohide && !NOVA.storage_obj_manager.read())) {
@@ -140,6 +140,7 @@ window.nova_plugins.push({
          // qualityList.textContent = '';
          const ul = document.createElement('ul');
          ul.id = SELECTOR_BTN_LIST_ID;
+         ul.className = 'nova-player-menu';
 
          // add buttons based on activated plugins
          let listItem = [];
@@ -215,12 +216,11 @@ window.nova_plugins.push({
             checkbox.type = 'checkbox';
             checkbox.id = `checkbox-${el.name}`;
             checkbox.checked = Boolean(storage);
-            checkbox.className = 'ytp-menuitem-toggle-checkbox';
 
             const li = document.createElement('li');
             li.innerHTML = NOVA.createSafeHTML(
                `<label for="checkbox-${el.name}">
-                  ${el.label || el.name} <span>${(el.hasOwnProperty('get_current_state') && storage) || ''}</span>
+                  ${el.label || el.name} <span class="nova-player-menu-detail">${(el.hasOwnProperty('get_current_state') && storage) || ''}</span>
                </label>`);
 
             // // fix - This document requires 'TrustedHTML' assignment.
@@ -291,6 +291,7 @@ window.nova_plugins.push({
             label.setAttribute('for', `checkbox-${SLIDER_STORAGE_NAME}`);
 
             const span = document.createElement('span');
+            span.className = 'nova-player-menu-detail';
             if (storage) span.textContent = storage;
             label.append(span);
 
@@ -335,86 +336,56 @@ window.nova_plugins.push({
       }
 
       function initStyles() {
+         NOVA.css.menu();
          NOVA.css.push(
-            SELECTOR_BTN + ` {
+            `.ytp-left-controls {
                overflow: visible !important;
-               position: relative;
-               text-align: center !important;
-               vertical-align: top;
-               font-weight: bold;
-            }
-
-            .ytp-left-controls {
-               overflow: visible !important;
-            }
-
-            ${SELECTOR_BTN_LIST} {
-               position: absolute;
-               bottom: 2.5em !important;
-               left: -2.2em;
-               list-style: none;
-               padding-bottom: 1.5em !important;
-               z-index: calc(${+NOVA.css.get('.ytp-progress-bar', 'z-index')} + 1);
-            }
-
-            /* for embed */
-            html[data-cast-api-enabled] ${SELECTOR_BTN_LIST} {
-               margin: 0;
-               padding: 0;
-               bottom: 3.3em;
-               /* --yt-spec-brand-button-background: #c00; */
-            }
-
-            ${SELECTOR_BTN}:not(:hover) ${SELECTOR_BTN_LIST} {
-               display: none;
-            }
-            /*
-            ${SELECTOR_BTN}:hover { color: #66afe9 !important; }
-            ${SELECTOR_BTN}:active { color: #2196f3 !important; }
-            */
-
-            ${SELECTOR_BTN_LIST} li {
-               cursor: pointer;
-               white-space: nowrap;
-               line-height: 1.4;
-               background-color: rgba(28, 28, 28, .9);
-               margin: .3em 0;
-               padding: .5em 1em;
-               border-radius: .3em;
-               color: white;
-               text-align: left !important;
-               display: grid;
-               grid-template-columns: auto auto;
-               align-items: center;
-               justify-content: start;
             }
 
             ${SELECTOR_BTN_LIST} li label {
+               flex: 1;
+               display: flex;
+               align-items: baseline;
+               gap: 8px;
                cursor: pointer;
-               padding-left: 5px;
             }
 
-            ${SELECTOR_BTN_LIST} li.active { background-color: #720000; }
-            ${SELECTOR_BTN_LIST} li.disable { color: #666; }
-            ${SELECTOR_BTN_LIST} li:not(:hover) { opacity: .8; }
-            /* brackets */
-            ${SELECTOR_BTN_LIST} li span:not(:empty):before { content: '('; }
-            ${SELECTOR_BTN_LIST} li span:not(:empty):after { content: ')'; }
-
-            /* checkbox */
+            /* a switch, on the right of the row */
             ${SELECTOR_BTN_LIST} [type="checkbox"] {
+               order: 2;
+               flex: none;
+               position: relative;
+               width: 30px;
+               height: 16px;
+               margin: 0;
                appearance: none;
                outline: none;
                cursor: pointer;
+               background-color: rgba(255, 255, 255, .3);
+               border-radius: 8px;
+               transition: background-color .15s;
             }
-
-            ${SELECTOR_BTN_LIST} [type="checkbox"]:checked {
-               background-color: #f00;
+            ${SELECTOR_BTN_LIST} [type="checkbox"]::after {
+               content: '';
+               position: absolute;
+               top: 2px;
+               left: 2px;
+               width: 12px;
+               height: 12px;
+               background-color: #fff;
+               border-radius: 50%;
+               transition: left .15s;
             }
+            ${SELECTOR_BTN_LIST} [type="checkbox"]:checked { background-color: #3ea6ff; }
+            ${SELECTOR_BTN_LIST} [type="checkbox"]:checked::after { left: 16px; }
+            ${SELECTOR_BTN_LIST} [type="checkbox"]:focus-visible { outline: 2px solid #3ea6ff; outline-offset: 2px; }
 
-            ${SELECTOR_BTN_LIST} [type="checkbox"]:checked:after {
-               left: 20px;
-               background-color: white;
+            ${SELECTOR_BTN_LIST} [type="range"] {
+               order: 2;
+               width: 100px;
+               margin: 0;
+               accent-color: #3ea6ff;
+               cursor: pointer;
             }`);
       }
 

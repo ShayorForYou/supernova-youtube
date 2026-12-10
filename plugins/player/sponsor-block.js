@@ -57,19 +57,32 @@ window.nova_plugins.push({
                filler: 'Off-topic', // 'Filler'
             };
 
+            const SEEKBAR_ID = 'nova-sponsorblock-seekbar';
             let segmentsList = [];
-            let muteState;
+            let allSegments = []; // for the seekbar: used segments stay on it
+            let muting = false; // a segment is muted now
+            let wasMuted = false; // the sound was off before the segment: it stays off after it
+            let mutedSegment; // for the notification after it
             let videoId; // share for console
 
             // reset chapterList
             video.addEventListener('loadeddata', init.bind(video));
+            // the video was loaded before the plugin started: "loadeddata" has already gone
+            if (video.readyState >= 2) init.apply(video);
 
             // apply a skip method
             video.addEventListener('timeupdate', handleTimeUpdate.bind(video));
 
             async function init() {
-               videoId = NOVA.queryURL.get('v') || movie_player.getVideoData().video_id;
-               segmentsList = await loadSegmentsForSkip(videoId) || [];
+               const id = NOVA.queryURL.get('v') || movie_player.getVideoData().video_id;
+               videoId = id;
+               segmentsList = allSegments = []; // the segments of the previous video don't apply while the new ones load
+               renderSeekbar();
+               const list = await loadSegmentsForSkip(id) || [];
+               if (id !== videoId) return; // another video was opened meanwhile
+               segmentsList = [...list]; // a copy: used segments are removed from it, the cache keeps them
+               allSegments = list;
+               renderSeekbar();
                // console.debug('segmentsList', segmentsList);
 
                // render marks for [player-float-progress-bar] plugin
@@ -79,6 +92,53 @@ window.nova_plugins.push({
             }
 
             // eventListener from float-progress-bar
+            // the segments on the seekbar of the player, in the colors of their categories
+            if (user_settings.sponsor_block_seekbar !== false) {
+               NOVA.css.push(
+                  `#${SEEKBAR_ID} {
+                     position: absolute;
+                     inset: 0;
+                     z-index: 33;
+                     pointer-events: none;
+                  }
+                  #${SEEKBAR_ID} > span {
+                     position: absolute;
+                     top: 0;
+                     height: 100%;
+                     border-radius: 1px;
+                     opacity: .9;
+                  }`);
+               // the duration of an ad is not the duration of the video: drawn again when the video goes on
+               video.addEventListener('durationchange', renderSeekbar);
+            }
+
+            function renderSeekbar() {
+               document.getElementById(SEEKBAR_ID)?.remove();
+
+               if (user_settings.sponsor_block_seekbar === false
+                  || !allSegments.length
+                  || movie_player.classList.contains('ad-showing')
+                  || movie_player.getVideoData().isLive
+               ) {
+                  return;
+               }
+               const duration = video.duration;
+               const bar = document.body.querySelector('#movie_player .ytp-progress-bar');
+               if (!Number.isFinite(duration) || !duration || !bar) return;
+
+               const layer = document.createElement('div');
+               layer.id = SEEKBAR_ID;
+               for (const [start, end, category] of allSegments) {
+                  if (!(end > start)) continue; // "Full Video Label" is [0, 0]
+                  const mark = document.createElement('span');
+                  mark.style.left = (start / duration * 100) + '%';
+                  mark.style.width = ((Math.min(end, duration) - start) / duration * 100) + '%';
+                  mark.style.backgroundColor = `rgb(${getSegmentColor(category)})`;
+                  layer.append(mark);
+               }
+               bar.append(layer);
+            }
+
             if (user_settings['player-float-progress-bar']) {
                document.addEventListener('render-chapters-markers', ({ detail }) => {
                   if (segmentsList.length) renderMarksForProgressBar(segmentsList, detail.chapterList);
@@ -86,19 +146,25 @@ window.nova_plugins.push({
             }
 
             function handleTimeUpdate({ target }) { // this == target
-               const now = Math.trunc(this.currentTime);
+               // an ad plays in the same video element: its time is not the time of the video
+               if (!segmentsList.length && !muting) return;
+               if (movie_player.classList.contains('ad-showing')) return;
+
+               const now = this.currentTime;
                const segmentIdx = segmentsList.findIndex(([segmentStart, segmentEnd]) => now >= segmentStart && now < segmentEnd);
                let segmentStart, segmentEnd, category; // share for novaNotification
 
                if (segmentIdx !== -1) {
                   [segmentStart, segmentEnd, category] = segmentsList[segmentIdx];
 
-                  switch (user_settings.sponsor_block_action) {
+                  switch (user_settings.sponsor_block_action || 'skip') { // not saved yet: the default
                      case 'mute':
                         // set Mute
-                        if (!muteState) {
-                           muteState = this.muted; // movie_player.isMuted()
-                           movie_player.mute(true);
+                        if (!muting) {
+                           muting = true;
+                           mutedSegment = segmentsList[segmentIdx];
+                           wasMuted = movie_player.isMuted();
+                           movie_player.mute();
 
                            novaNotification('muted');
                         }
@@ -114,9 +180,10 @@ window.nova_plugins.push({
                   }
                }
                // unMute
-               else if (muteState) {
-                  muteState = false;
-                  movie_player.unMute(); // this.muted = false
+               else if (muting) {
+                  muting = false;
+                  [segmentStart, segmentEnd, category] = mutedSegment;
+                  if (!wasMuted) movie_player.unMute(); // this.muted = false
                   novaNotification('unMuted');
                }
 
@@ -179,38 +246,40 @@ window.nova_plugins.push({
                });
             });
 
-         function getSegmentColor(category = required()) {
-            let color = user_settings[`sponsor_block_color_${category}`];
-            if (color) {
-               const convertColor = {
-                  /**
-                   * @param  {string} hex
-                   * @return {array}
-                  */
-                  hexToRgb(hex = required()) {
-                     return ['0x' + hex[1] + hex[2] | 0, '0x' + hex[3] + hex[4] | 0, '0x' + hex[5] + hex[6] | 0];
-                  },
-                  // rgbToHex(r = 0, g = 0, b = 0) {
-                  //    return "#" + (1 << 24 | r << 16 | g << 8 | b).toString(16).slice(1);
-                  // },
-               };
+      }
 
-               color = convertColor.hexToRgb(color).join(',');
-            }
-            // default colors
-            else {
-               switch (category) {
-                  case 'sponsor': color = '255, 231, 0'; break; // '#ffe700'
-                  case 'interaction': color = '255, 127, 80'; break; // '#ff7f50'
-                  case 'selfpromo': color = '255, 99, 71'; break; // '#ff6347'
-                  case 'intro': color = '255, 165, 0'; break; // '#ffa500'
-                  case 'outro': color = '255, 165, 0'; break; // '#ffa500'
-                  default: color = '0, 255, 107'; break; // '#00ff6b'
-               }
-            }
+      // "r, g, b" of a category: the color chosen in the options or the default one
+      function getSegmentColor(category = required()) {
+         let color = user_settings[`sponsor_block_color_${category}`];
+         if (color) {
+            const convertColor = {
+               /**
+                * @param  {string} hex
+                * @return {array}
+               */
+               hexToRgb(hex = required()) {
+                  return ['0x' + hex[1] + hex[2] | 0, '0x' + hex[3] + hex[4] | 0, '0x' + hex[5] + hex[6] | 0];
+               },
+               // rgbToHex(r = 0, g = 0, b = 0) {
+               //    return "#" + (1 << 24 | r << 16 | g << 8 | b).toString(16).slice(1);
+               // },
+            };
 
-            return color;
+            color = convertColor.hexToRgb(color).join(',');
          }
+         // default colors
+         else {
+            switch (category) {
+               case 'sponsor': color = '255, 231, 0'; break; // '#ffe700'
+               case 'interaction': color = '255, 127, 80'; break; // '#ff7f50'
+               case 'selfpromo': color = '255, 99, 71'; break; // '#ff6347'
+               case 'intro': color = '255, 165, 0'; break; // '#ffa500'
+               case 'outro': color = '255, 165, 0'; break; // '#ffa500'
+               default: color = '0, 255, 107'; break; // '#00ff6b'
+            }
+         }
+
+         return color;
       }
 
       async function loadSegmentsForSkip(video_id = required()) {
@@ -227,7 +296,8 @@ window.nova_plugins.push({
                //    || ['skip', 'mute'], // ['skip', 'mute', 'full', 'poi'],
                actionTypes = ['skip', 'mute'],
                // https://wiki.sponsor.ajay.app/w/Guidelines
-               categories = user_settings.sponsor_block_category || [
+               // one chosen category was saved as a single value, not a list: the service needs a list
+               categories = [].concat(user_settings.sponsor_block_category || [
                   'sponsor',
                   'interaction',
                   'selfpromo',
@@ -241,7 +311,7 @@ window.nova_plugins.push({
                   // 'poi_highlight',
                   // 'filler',
                   // 'chapter',
-               ],
+               ]),
                // https://wiki.sponsor.ajay.app/w/API_Docs
                // params = {
                //    'videoID': videoId,
@@ -353,7 +423,7 @@ window.nova_plugins.push({
          // 'label:de': '',
          // 'label:pl': '',
          // 'label:ua': '',
-         title: '[Ctrl+Click] to select several',
+         title: 'Click to choose or clear',
          // 'title:zh': '[Ctrl+Click] 选择多个',
          // 'title:ja': '「Ctrl+Click」して、いくつかを選択します',
          // 'title:ko': '[Ctrl+Click] 여러 선택',
@@ -369,7 +439,7 @@ window.nova_plugins.push({
          // 'title:ua': '[Ctrl+Click] щоб обрати декілька',
          multiple: null, // don't use - selected: true
          required: true, // don't use - selected: true
-         size: 7, // = options.length
+         size: 9, // = options.length
          options: [
             {
                label: 'Ads/Sponsor', value: 'sponsor',
@@ -639,6 +709,13 @@ window.nova_plugins.push({
          placeholder: 'https://domain.com',
          value: 'https://sponsor.ajay.app',
          required: true,
+      },
+      sponsor_block_seekbar: {
+         _tagName: 'input',
+         label: 'Show segments on the seekbar',
+         type: 'checkbox',
+         checked: true,
+         title: 'Marks where the segments are, in the colors below',
       },
       sponsor_block_notification: {
          _tagName: 'input',

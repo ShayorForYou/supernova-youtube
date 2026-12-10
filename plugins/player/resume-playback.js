@@ -63,7 +63,10 @@ window.nova_plugins.push({
 
             video.addEventListener('timeupdate', savePlayback.bind(video));
 
-            video.addEventListener('ended', () => sessionStorage.removeItem(cacheName));
+            video.addEventListener('ended', () => {
+               sessionStorage.removeItem(cacheName);
+               lastSaved = null;
+            });
 
             // embed don't support "t=" parameter
             if (user_settings.player_resume_playback_url_mark && NOVA.currentPage != 'embed') {
@@ -82,11 +85,16 @@ window.nova_plugins.push({
             }
          });
 
+      let lastSaved;
+
       function savePlayback() {
          // ad skip
          if (this.currentTime > 5 && this.duration > 30 && !movie_player.classList.contains('ad-showing')) {
             // console.debug('save progress time', this.currentTime);
-            sessionStorage.setItem(cacheName, Math.trunc(this.currentTime));
+            const time = Math.trunc(this.currentTime);
+            if (time === lastSaved) return; // "timeupdate" comes about 4 times per second
+            lastSaved = time;
+            sessionStorage.setItem(cacheName, time);
             // new URL(location.href).searchParams.set('t', Math.trunc(this.currentTime) + 's'); // url way
          }
       }

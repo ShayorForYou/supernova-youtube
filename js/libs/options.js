@@ -152,6 +152,12 @@ const FormManager = {
          }
       }
 
+      // A list with one chosen row is a single value in FormData: it is saved as a list too
+      form.querySelectorAll('select[multiple][name]:not(:disabled)')
+         .forEach(el => {
+            if (newSettings.hasOwnProperty(el.name)) newSettings[el.name] = [...el.selectedOptions].map(o => o.value);
+         });
+
       // A switch that is on by default and turned off is not in FormData.
       // Saved as "false", otherwise the page shows it on again
       form.querySelectorAll('input[type=checkbox][checked]:not(:checked):not(:disabled)')

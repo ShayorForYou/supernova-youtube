@@ -142,26 +142,40 @@ window.nova_plugins.push({
          ) {
             return;
          }
-         setInterval(() => {
+         // the timer runs only while the video plays
+         let intervalId;
+         const
+            start = () => intervalId ??= setInterval(wakeUp, ms),
+            stop = () => {
+               clearInterval(intervalId);
+               intervalId = null;
+            };
+
+         NOVA.waitSelector('#movie_player video')
+            .then(video => {
+               video.addEventListener('playing', start);
+               ['pause', 'ended', 'emptied'].forEach(evt => video.addEventListener(evt, stop));
+               if (!video.paused) start();
+            });
+
+         function wakeUp() {
+            if (NOVA.currentPage != 'watch'
+               || document.visibilityState != 'visible'
+               || !movie_player.classList.contains('playing-mode')
+               || document.fullscreenElement // this.hasAttribute('fullscreen')
+            ) {
+               return;
+            }
+            // the styles are read last: reading them can make the browser compute the layout
             if (user_settings['theater-mode']
-               // && ['smart'].includes(user_settings.player_full_viewport_mode)
                && user_settings.player_full_viewport_mode == 'smart'
                && NOVA.css.get(movie_player, 'z-index') != '2020'
                && NOVA.css.get(movie_player, 'position') != 'fixed'
             ) {
                return;
             }
-
-            if (NOVA.currentPage == 'watch'
-               && document.visibilityState == 'visible'
-               && movie_player.classList.contains('playing-mode')
-               && !document.fullscreenElement // this.hasAttribute('fullscreen')
-            ) {
-               // console.debug('wakeUpControls');
-               // movie_player.dispatchEvent(new Event('mousemove'));
-               movie_player.wakeUpControls();
-            }
-         }, ms);
+            movie_player.wakeUpControls();
+         }
       }
 
    },

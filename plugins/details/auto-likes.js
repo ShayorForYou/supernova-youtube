@@ -55,14 +55,17 @@ window.nova_plugins.push({
                   //    source: 'auto-likes',
                   // });
                }
-               else Timer.reset.bind(Timer)
+               else Timer.reset();
             });
-            video.addEventListener('playing', Timer.start.bind(Timer, video.playbackRate));
-            video.addEventListener('pause', Timer.pause.bind(Timer));
 
-            // watching the timeline
+            // watching the timeline. Counts the time really played (no timer): seeks are not counted
             video.addEventListener('timeupdate', function () {
                if (Timer.disable || isNaN(this.duration)) return;
+
+               const step = this.currentTime - Timer.lastTime;
+               Timer.lastTime = this.currentTime;
+               if (step > 0 && step < 2 * Math.max(1, this.playbackRate)) Timer.progressTime += step;
+
                // exceeds the progress threshold
                // if (this.currentTime / this.duration > ((Math.trunc(user_settings.auto_likes_percent) / 100) || .8)) {
                if ((+Timer.progressTime / this.duration) > ((Math.trunc(user_settings.auto_likes_percent) / 100) || .8)) {
@@ -142,24 +145,13 @@ window.nova_plugins.push({
 
       const Timer = {
          // disable,
-         // timer, // setInterval
-         progressTime: 0,
-
-         start(delta = 1) {
-            if (this.disable) return;
-            this.timer = setInterval(function () {
-               Timer.progressTime += 1 * delta;
-               // console.debug('progressTime', Timer.progressTime);
-            }, 1000); // 1sec
-         },
-
-         pause() {
-            if (typeof this.timer === 'number') clearInterval(this.timer);
-         },
+         progressTime: 0, // seconds of the video played
+         lastTime: 0, // video.currentTime at the last "timeupdate"
 
          reset() {
             this.disable = false;
             this.progressTime = 0;
+            this.lastTime = 0;
          },
 
          // disable() {

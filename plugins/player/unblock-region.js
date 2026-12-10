@@ -206,7 +206,7 @@ window.nova_plugins.push({
                })
                   .then(res => {
                      // alert message
-                     if (res?.error) return alert(`Error [${res.code}]: ${res?.message}`);
+                     if (res?.error) return alert(`Error [${res.code}]: ${res.reason}\n` + res.error);
 
                      res?.items?.forEach(item => {
                         if (data = item.contentDetails?.regionRestriction) {

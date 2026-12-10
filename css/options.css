@@ -25,6 +25,11 @@
    --radius: 6px;
    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
    --spring: cubic-bezier(.3, 1.45, .5, 1);
+   /* the rows of a list of several choices */
+   --choice: color-mix(in srgb, var(--accent) 11%, var(--panel));
+   --choice-hover: color-mix(in srgb, var(--accent) 17%, var(--panel));
+   --check-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1.5' y='1.5' width='13' height='13' rx='3.5' fill='none' stroke='%23a3a8b0' stroke-width='1.5'/%3E%3C/svg%3E");
+   --check-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='1' width='14' height='14' rx='4' fill='%230a72e0'/%3E%3Cpath d='M4.6 8.3l2.2 2.2 4.6-4.9' fill='none' stroke='%23fff' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
 @media (prefers-color-scheme: dark) {
@@ -45,6 +50,8 @@
       --warn: #e0b25c;
       --mark: rgb(255 214 10 / .3);
       --shadow: 0 8px 28px rgb(0 0 0 / .55);
+      --check-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1.5' y='1.5' width='13' height='13' rx='3.5' fill='none' stroke='%235c636d' stroke-width='1.5'/%3E%3C/svg%3E");
+      --check-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='1' width='14' height='14' rx='4' fill='%233d9dff'/%3E%3Cpath d='M4.6 8.3l2.2 2.2 4.6-4.9' fill='none' stroke='%230e0f11' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
    }
 }
 
@@ -189,9 +196,41 @@ select {
    cursor: pointer;
 }
 
+/* A list of several choices: a check box on every row, the chosen rows are tinted.
+   A click chooses or clears a row, Ctrl is not needed (see optionsBilder.js) */
 select[multiple] {
    min-height: 5.5em;
    padding: 4px;
+   overflow-y: auto;
+   scrollbar-width: thin;
+   field-sizing: content; /* all the rows, without a scroll. Where it is unsupported: the "size" of the list */
+}
+
+select[multiple] > option {
+   padding: 5px 10px 5px 32px;
+   border-radius: 4px;
+   color: var(--dim);
+   background: var(--check-off) no-repeat 10px 50% / 14px;
+   cursor: pointer;
+   transition: background-color .12s, color .12s;
+}
+
+select[multiple] > option:hover {
+   color: var(--text);
+   background-color: var(--hover);
+}
+
+/* a gradient, not a color: the browser paints its own color under a chosen row */
+select[multiple] > option:checked,
+select[multiple]:focus > option:checked {
+   color: var(--text);
+   -webkit-text-fill-color: var(--text); /* the browser forces its own color of a chosen row */
+   font-weight: 600;
+   background: var(--check-on) no-repeat 10px 50% / 14px, linear-gradient(var(--choice), var(--choice));
+}
+
+select[multiple] > option:checked:hover {
+   background: var(--check-on) no-repeat 10px 50% / 14px, linear-gradient(var(--choice-hover), var(--choice-hover));
 }
 
 textarea {

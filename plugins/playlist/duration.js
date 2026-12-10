@@ -103,7 +103,11 @@ window.nova_plugins.push({
          case 'watch':
             NOVA.waitSelector('#page-manager #playlist .index-message-wrapper:not([hidden])', { destroy_after_page_leaving: true })
                .then(el => {
+                  let tries = 0;
                   const waitPlaylist = setInterval(() => {
+                     // the list never fills in (a hidden or deleted video): give up after 1 min
+                     if (++tries > 30) return clearInterval(waitPlaylist);
+
                      const
                         playlistLength = movie_player.getPlaylist()?.length, // || document.body.querySelector('ytd-player')?.player_?.getPlaylist()?.length,
                         playlistList = document.body.querySelector('yt-playlist-manager')?.currentPlaylistData_?.contents
@@ -183,8 +187,13 @@ window.nova_plugins.push({
       function getPlaylistDurationFromThumbnails(items_selector = required()) {
          // console.debug('thumbnails_method', ...arguments);
          return new Promise(resolve => {
-            let forcePlaylistRun = false;
+            let forcePlaylistRun = false, tries = 0;
+            // set force calc duration
+            setTimeout(() => forcePlaylistRun = true, 1000 * 3); // 3sec
             const waitThumbnails = setInterval(() => {
+               // no durations at all: give up after 1 min
+               if (++tries > 120) return clearInterval(waitThumbnails);
+
                const
                   timeStampList = document.body.querySelectorAll(items_selector),
                   playlistLength = movie_player.getPlaylist()?.length
@@ -199,10 +208,6 @@ window.nova_plugins.push({
                ) {
                   clearInterval(waitThumbnails);
                   resolve(outFormat(duration));
-               }
-               // set force calc duration
-               else if (!forcePlaylistRun) {
-                  setTimeout(() => forcePlaylistRun = true, 1000 * 3); // 3sec
                }
 
             }, 500); // 500ms
