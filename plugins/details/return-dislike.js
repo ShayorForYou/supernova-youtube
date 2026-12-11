@@ -76,7 +76,8 @@ window.nova_plugins.push({
          if (!data || videoId !== (NOVA.queryURL.get('v') || movie_player.getVideoData().video_id)) return;
 
          const
-            number = NOVA.numberFormat.abbr(data.dislikes),
+            // "abbr" gives a number (not a string) below 1000: compared with textContent in "render", it never matched and the observer looped forever
+            number = String(NOVA.numberFormat.abbr(data.dislikes) || 0),
             percent = Math.trunc(data.dislikes * 100 / ((data.likes + data.dislikes) || 1)), // disliked
             fullText = `${number} (${percent}%)`;
 

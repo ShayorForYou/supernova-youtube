@@ -1,5 +1,6 @@
 // for test
-// https://www.youtube.com/@Karujika/videos- many live
+// https://www.youtube.com/
+// https://www.youtube.com/watch?v=aqz-KE-bpKQ - the sidebar
 
 window.nova_plugins.push({
    id: 'thumbs-not-interested',
@@ -17,9 +18,9 @@ window.nova_plugins.push({
    // 'title:de': '',
    // 'title:pl': '',
    // 'title:ua': '',
-   run_on_pages: 'feed, channel, watch, -mobile',
+   run_on_pages: 'home, results, feed, channel, watch, -mobile',
    section: 'thumbs',
-   desc: 'You must be logged in',
+   desc: 'Hover a thumbnail and dismiss the video in one click. You must be logged in',
    // 'desc:zh': '',
    // 'desc:ja': '',
    // 'desc:ko': '',
@@ -34,184 +35,373 @@ window.nova_plugins.push({
    // 'desc:pl': '',
    // 'desc:ua': '',
    _runtime: user_settings => {
-      let menu, menuItemEl, container;
 
+      // alt - https://greasyfork.org/en/scripts/396936-yt-not-interested-in-one-click
 
-      // alt11 - https://greasyfork.org/en/scripts/396936-yt-not-interested-in-one-click
-      // alt2 - https://greasyfork.org/en/scripts/458907-youtube-video-download-buttons
+      // Performance: nothing is done for the thumbnails that are not hovered.
+      // There is one panel of 2 buttons on the page. One passive listener moves it into the thumbnail under the pointer,
+      // no observers, timers or scroll handlers. The site menu is opened (out of sight) only on a click.
+      // No animations; the panel is not rendered at all (display: none) while the thumbnail is not hovered.
+      // The icons and the hints are CSS: a button is one element.
 
       const
-         MENU_ITEM_NEW_SELECTOR = 'tp-yt-iron-dropdown:not([aria-hidden="true"]) yt-list-item-view-model',
-         SELECTOR_OVERLAY_ID_NAME = 'nova-thumb-overlay', // shared container for [thumbs-watch-later] plugin
-         SELECTOR_CLASS_NAME = 'nova-thumbs-not-interested-btn',
-         thumbsSelectors = [
-            'ytd-rich-item-renderer', // home, channel, feed
-            'yt-lockup-view-model:not(ytd-rich-item-renderer *)', // sidepanel in watch, results (markup of 2025)
-            // 'ytd-video-renderer', // results
-            // 'ytd-playlist-renderer', // results
-            // 'ytd-grid-video-renderer', // feed (old)
-            'ytd-compact-video-renderer', // sidepanel in watch
-            'yt-append-continuation-items-action', // adding a sidebar in watch
-            'ytm-compact-video-renderer', // mobile /results page (ytm-rich-item-renderer)
-            'ytm-item-section-renderer' // mobile /subscriptions page
-         ]
-            .map(i => `${i}:not(.${SELECTOR_CLASS_NAME})`)
-            .join(',');
+         PAGES = new Set(['home', 'results', 'feed', 'channel', 'watch']),
+         CLASS_NAME = 'nova-not-interested',
+         ACTIVE_CLASS_NAME = 'nova-not-interested-active', // shown while it works or reports
+         BUSY_CLASS_NAME = 'nova-not-interested-busy',
+         // where the panel goes: a thumbnail (old and 2025 markup), a short
+         THUMB_SELECTOR = 'yt-thumbnail-view-model, ytd-thumbnail, .shortsLockupViewModelHostThumbnailContainer',
+         // the video the thumbnail belongs to. The nearest one is the one with the menu
+         ENTRY_SELECTOR = 'yt-lockup-view-model, ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2,'
+            + 'ytd-rich-item-renderer, ytd-video-renderer, ytd-compact-video-renderer, ytd-grid-video-renderer',
+         // the "⋮" button of the video
+         MENU_BTN_SELECTOR = [
+            '.ytLockupMetadataViewModelMenuButton button',
+            '.yt-lockup-metadata-view-model__menu-button button',
+            '.yt-lockup-metadata-view-model-wiz__menu-button button',
+            '.shortsLockupViewModelHostOutsideMetadataMenu button',
+            '#menu button',
+         ].join(','),
+         DROPDOWN_SELECTOR = 'ytd-popup-container tp-yt-iron-dropdown:not([aria-hidden="true"])',
+         MENU_ITEM_SELECTOR = 'yt-list-item-view-model, ytd-menu-service-item-renderer',
+         // the menu data of a video: 2025 markup and shorts
+         SHEET_PATH = ['innertubeCommand', 'showSheetCommand', 'panelLoadingStrategy', 'inlineContent', 'sheetViewModel', 'content', 'listViewModel', 'listItems'],
+         LOCKUP_MENU_PATH = ['metadata', 'lockupMetadataViewModel', 'menuButton', 'buttonViewModel', 'onTap', ...SHEET_PATH],
+         SHORTS_MENU_PATH = ['menuOnTap', ...SHEET_PATH],
+         // the menu items are found by their icon (any language). The English label is the last fallback
+         ICON_KIND = { NOT_INTERESTED: 'video', HIDE: 'video', REMOVE: 'channel' },
+         ACTIONS = {
+            video: {
+               label: 'Not interested',
+               text: /not interested/i,
+               // an eye with a slash: hide it from me
+               svg: '<path d="M2.75 12S6 5.75 12 5.75 21.25 12 21.25 12 18 18.25 12 18.25 2.75 12 2.75 12z"/><circle cx="12" cy="12" r="2.75"/><path d="M4.5 4.5l15 15"/>',
+            },
+            channel: {
+               label: "Don't recommend channel",
+               text: /don.t recommend/i,
+               // a person with a minus
+               svg: '<circle cx="9.5" cy="8" r="3.5"/><path d="M3 19.25c.75-3.25 3.3-5.25 6.5-5.25s5.75 2 6.5 5.25M16.5 9.75h5"/>',
+            },
+         },
+         LABEL_FAIL = 'Not available for this video',
+         // on by default
+         kinds = user_settings.thumbs_not_interested_channel !== false ? ['video', 'channel'] : ['video'];
 
-      // Solution 1 (HTML5). page update event
-      NOVA.onPageScroll(patchThumb);
+      let host, entry, busy, skipped, lastTarget;
 
-      document.addEventListener('visibilitychange', () => !document.hidden && patchThumb());
+      const
+         panel = renderPanel(),
+         buttons = [...panel.children];
 
-      // Solution 2 (API). page update event
-      document.addEventListener('yt-action', evt => {
-         // console.debug(evt.detail?.actionName);
-         switch (evt.detail?.actionName) {
-            case 'yt-append-continuation-items-action': // home, results, feed, channel, watch
-            case 'ytd-update-grid-state-action': // feed, channel
-            // case 'yt-rich-grid-layout-refreshed': // feed. Warning! loads too early
-            // case 'ytd-rich-item-index-update-action': // home, channel
-            // falls through
-            case 'yt-store-grafted-ve-action': // results, watch
-            // case 'ytd-update-elements-per-row-action': // feed
-            // falls through
-            case 'yt-forward-redux-action-to-live-chat-iframe': // watch test
+      const icon = svg => {
+         const url = `url("data:image/svg+xml,${encodeURIComponent(
+            `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${svg}</svg>`)}")`;
+         return `-webkit-mask: ${url} no-repeat center / contain; mask: ${url} no-repeat center / contain;`;
+      };
 
-               // universal
-               // case 'ytd-update-active-endpoint-action':
-               // case 'yt-window-scrolled':
-               // case 'yt-service-request': // results, watch
-
-               // console.debug(evt.detail?.actionName); // flltered
-               patchThumb();
-               break;
+      NOVA.css.push(
+         `.${CLASS_NAME} {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            z-index: 1000;
+            display: none;
+            gap: 6px;
          }
-      });
+         /* the panel of the [thumbs-watch-later] plugin is there */
+         .${CLASS_NAME}.${CLASS_NAME}-below { top: 48px; }
+         :hover > .${CLASS_NAME},
+         .${CLASS_NAME}:focus-within,
+         .${CLASS_NAME}.${ACTIVE_CLASS_NAME} {
+            display: flex;
+         }
+         .${CLASS_NAME} button {
+            position: relative;
+            box-sizing: border-box;
+            width: 30px;
+            height: 30px;
+            margin: 0;
+            padding: 0;
+            border: 0;
+            border-radius: 50%;
+            background-color: rgba(10, 10, 10, .62);
+            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16);
+            color: #fff;
+            cursor: pointer;
+         }
+         .${CLASS_NAME} button[hidden] { display: none; }
+         /* the icon */
+         .${CLASS_NAME} button::before {
+            content: '';
+            position: absolute;
+            inset: 7px;
+            background-color: currentColor;
+         }
+         ${kinds.map(kind => `.${CLASS_NAME} button[data-kind="${kind}"]::before { ${icon(ACTIONS[kind].svg)} }`).join('\n')}
+         .${CLASS_NAME} button:hover { background-color: #fff; color: #0f0f0f; }
+         .${CLASS_NAME} button:focus-visible { outline: 2px solid #3ea6ff; outline-offset: 2px; }
+         .${CLASS_NAME} button[data-state="busy"] { opacity: .55; cursor: progress; }
+         .${CLASS_NAME} button[data-state="fail"] { background-color: rgba(204, 0, 0, .9); color: #fff; cursor: default; }
+         /* the hint */
+         .${CLASS_NAME} button:is(:hover, :focus-visible, [data-state="fail"])::after {
+            content: attr(aria-label);
+            position: absolute;
+            top: calc(100% + 6px);
+            left: 0;
+            padding: 5px 8px;
+            background-color: rgba(28, 28, 28, .92);
+            border-radius: 6px;
+            color: #fff;
+            font: 500 12px/1.3 "YouTube Sans", Roboto, Arial, sans-serif;
+            white-space: nowrap;
+            pointer-events: none;
+         }
+         .${CLASS_NAME} button[data-state="busy"]::after { display: none; }
+         /* the menu of the site opens out of sight */
+         html.${BUSY_CLASS_NAME} ytd-popup-container { opacity: 0 !important; }`);
 
+      document.addEventListener('pointerover', onHover, { capture: true, passive: true });
 
-      if (!user_settings['thumbs-watch-later']) {
-         NOVA.css.push(
-            `#${SELECTOR_OVERLAY_ID_NAME} {
-               position: absolute;
-               top: 0;
-               left: 0;
-               z-index: 999;
-            }`);
+      function onHover({ target }) {
+         if (busy || target === lastTarget) return;
+         lastTarget = target;
+         if (!target.closest || panel.contains(target) || !PAGES.has(NOVA.currentPage)) return;
+
+         let newHost, newEntry;
+         // the video preview that plays on hover is over the thumbnail
+         const preview = target.closest('ytd-video-preview');
+         if (preview) {
+            if (!entry?.isConnected) return;
+            newHost = preview.querySelector('#media-container') || preview;
+            newEntry = entry;
+         }
+         else if ((newHost = target.closest(THUMB_SELECTOR))) {
+            newEntry = newHost.closest(ENTRY_SELECTOR);
+         }
+         if (!newHost || (newHost === host && newEntry === entry && (skipped || panel.parentElement === host))) return;
+
+         host = newHost;
+         entry = newEntry;
+
+         // only the actions that the menu of this video has. Unknown: all
+         const menu = entry && readMenu(entry);
+         let shown = 0;
+         buttons.forEach(btn => {
+            const
+               kind = btn.dataset.kind,
+               hide = !entry || Boolean(menu && !menu[kind]);
+
+            if (btn.hidden !== hide) btn.hidden = hide;
+            if (hide) return;
+            shown++;
+            // the label of the site, in its language
+            if (!btn.dataset.state) setLabel(btn, menu?.[kind]?.text || ACTIONS[kind].label);
+         });
+         skipped = !shown;
+         if (skipped) return panel.remove();
+
+         if (user_settings['thumbs-watch-later']) {
+            panel.classList.toggle(`${CLASS_NAME}-below`, Boolean((host.closest('a') || host).querySelector('#nova-thumb-overlay')));
+         }
+         if (panel.parentElement !== host) host.append(panel);
       }
 
-      // button style
-      NOVA.css.push(
-         `button.${SELECTOR_CLASS_NAME} {
-            border: 0;
-            cursor: pointer;
-            height: 1.3em;
-            font-size: 2em;
-            background-color: transparent;
-            background-color: var(--yt-spec-static-overlay-background-heavy);
-            color: var(--yt-spec-static-overlay-text-primary);
-         }`);
+      async function dismiss(btn) {
+         const
+            kind = btn.dataset.kind,
+            target = entry,
+            menuBtn = target?.isConnected && target.querySelector(MENU_BTN_SELECTOR),
+            // the menu items have no data of their own (2025 markup): the item is found by the label
+            // that the data of the video gives it (in the language of the site), or by its place
+            menu = target && readMenu(target),
+            known = menu?.[kind];
 
-      function renderButton(thumb = required()) {
-         const btn = document.createElement('button');
-         btn.className = SELECTOR_CLASS_NAME;
-         // // btn.textContent = '[no int]';
-         // // btn.textContent = '🕓';
-         // btn.innerHTML = NOVA.createSafeHTML(
-         //    `<svg viewBox="0 0 24 24" height="100%" width="100%">
-         //       <g fill="currentColor">
-         //          <path d="M12 2c5.52 0 10 4.48 10 10s-4.48 10-10 10S2 17.52 2 12 6.48 2 12 2zM3 12c0 2.31.87 4.41 2.29 6L18 5.29C16.41 3.87 14.31 3 12 3c-4.97 0-9 4.03-9 9zm15.71-6L6 18.71C7.59 20.13 9.69 21 12 21c4.97 0 9-4.03 9-9 0-2.31-.87-4.41-2.29-6z" />
-         //       </g>
-         //    </svg>`);
-         // fix - This document requires 'TrustedHTML' assignment.
-         btn.append((function createSvgIcon() {
-            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-            svg.setAttribute('viewBox', '0 0 24 24');
-            svg.setAttribute('height', '100%');
-            svg.setAttribute('width', '100%');
+         if (!menuBtn) return showFail(btn);
 
-            const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-            g.setAttribute('fill', 'currentColor');
+         busy = true;
+         setState(btn, 'busy');
+         document.documentElement.classList.add(BUSY_CLASS_NAME);
 
-            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-            path.setAttribute('d', 'M12 2c5.52 0 10 4.48 10 10s-4.48 10-10 10S2 17.52 2 12 6.48 2 12 2zM3 12c0 2.31.87 4.41 2.29 6L18 5.29C16.41 3.87 14.31 3 12 3c-4.97 0-9 4.03-9 9zm15.71-6L6 18.71C7.59 20.13 9.69 21 12 21c4.97 0 9-4.03 9-9 0-2.31-.87-4.41-2.29-6z');
+         let item;
+         try {
+            menuBtn.click();
+            const items = await waitMenuItems();
+            item = items.find(el => ICON_KIND[getItemIcon(el)] == kind) // old markup
+               || (known?.text && items.find(el => el.textContent.trim() == known.text))
+               || (known && menu.length == items.length && items[known.index])
+               || items.find(el => ACTIONS[kind].text.test(el.textContent));
+            (item?.querySelector('[role="menuitem"]') || item)?.click();
+         }
+         catch (err) {
+            console.debug('[thumbs-not-interested]', err.message);
+         }
 
-            g.append(path);
-            svg.append(g);
+         // the site closes the menu after a click on an item. Not when the item was not found
+         await new Promise(requestAnimationFrame);
+         const dropdown = document.querySelector(DROPDOWN_SELECTOR);
+         if (dropdown) {
+            typeof dropdown.close == 'function' ? dropdown.close() : document.body.click();
+         }
+         // after the closing of the menu
+         setTimeout(() => document.documentElement.classList.remove(BUSY_CLASS_NAME), 250);
 
-            return svg;
-         })());
+         busy = false;
+         setState(btn);
+         if (!item) showFail(btn);
+      }
 
-         btn.title = 'Not Interested';
-         // btn.style.cssText = '';
-         // Object.assign(btn.style, {
-         //    border: 0,
-         //    cursor: 'pointer',
-         //    // scale: .7,
-         //    position: 'absolute',
-         //    top: 0,
-         //    left: 0,
-         //    height: '30px',
-         //    'z-index': 999,
-         //    'background-color': 'transparent',
-         // });
-         btn.addEventListener('click', async evt => {
-            // evt.preventDefault();
-            evt.stopPropagation();
-            // evt.stopImmediatePropagation();
+      function showFail(btn) {
+         const label = btn.getAttribute('aria-label');
+         clearTimeout(btn.failTimer);
+         setState(btn, 'fail');
+         setLabel(btn, LABEL_FAIL);
+         btn.failTimer = setTimeout(() => {
+            setState(btn);
+            setLabel(btn, label);
+         }, 2000);
+      }
 
-            if (menu = thumb.querySelector('#menu button, button-view-model button')) {
-               menu.click();
-               await NOVA.waitSelector(`#menu [menu-active], ${MENU_ITEM_NEW_SELECTOR}`, { destroy_after_page_leaving: true });
-               // click by original "Not interested" menu item
-               if (menuItemEl = document.body.querySelector('tp-yt-iron-dropdown [role="menuitem"]:has(path[d^="M12 2c5.52"])')
-                  // markup of 2025: the icons are different, the item is found by its label (English interface only)
-                  || [...document.body.querySelectorAll(MENU_ITEM_NEW_SELECTOR)].find(el => /not interested/i.test(el.textContent))
-               ) {
-                  menuItemEl.style.backgroundColor = 'red';
-                  // await NOVA.delay(500);
-                  // if(confirm('click to mark red item?')) {
-                  await menuItemEl.click();
-                  // }
-                  menuItemEl.style.removeProperty('backgroundColor');
-               }
-               // document.body.click(); // close menu
-               // menu.click();
+      function setState(btn, state) {
+         if (state) btn.dataset.state = state;
+         else delete btn.dataset.state;
+         panel.classList.toggle(ACTIVE_CLASS_NAME, buttons.some(b => b.dataset.state));
+      }
+
+      function setLabel(btn, text) {
+         if (btn.getAttribute('aria-label') != text) btn.setAttribute('aria-label', text);
+      }
+
+      // resolves with the items of the menu that just opened
+      function waitMenuItems(timeout = 2000) {
+         return new Promise((resolve, reject) => {
+            const
+               observer = new MutationObserver(check),
+               timer = setTimeout(() => { stop(); reject(new Error('the menu did not open')); }, timeout),
+               stop = () => { observer.disconnect(); clearTimeout(timer); };
+
+            if (check()) return;
+            observer.observe(document.querySelector('ytd-popup-container') || document.body, {
+               childList: true,
+               subtree: true,
+               attributes: true,
+               attributeFilter: ['aria-hidden'],
+            });
+
+            function check() {
+               if (!document.querySelector(DROPDOWN_SELECTOR)?.querySelector(MENU_ITEM_SELECTOR)) return;
+               stop();
+               // the dropdown is reused: one frame for the items of this video
+               requestAnimationFrame(() => resolve([...document.querySelector(DROPDOWN_SELECTOR)?.querySelectorAll(MENU_ITEM_SELECTOR) || []]));
+               return true;
             }
          });
-         return btn;
       }
 
-      function patchThumb() {
-         switch (NOVA.currentPage) {
-            // case 'home':
-            // case 'results':
-            case 'feed':
-            case 'channel':
-            case 'watch':
-               document.body.querySelectorAll(thumbsSelectors)
-                  .forEach(thumb => {
-                     thumb.classList.add(SELECTOR_CLASS_NAME);
+      // the menu of a video, from its data: { length, video?: { index, text }, channel?: { index, text } }.
+      // Null if it cannot be read (the buttons are shown)
+      function readMenu(el) {
+         try {
+            const rich = el.localName != 'ytd-rich-item-renderer' && el.parentElement?.closest('ytd-rich-item-renderer');
+            for (const node of [el, rich]) {
+               const data = node && getData(node);
+               if (!data) continue;
 
-                     if (container = thumb.querySelector('a#thumbnail.ytd-thumbnail, a.ytLockupViewModelContentImage')) {
-                        if (user_settings['thumbs-watch-later']) {
-                           NOVA.waitSelector(`#${SELECTOR_OVERLAY_ID_NAME}`, { 'container': container })
-                              .then(container => {
-                                 container.append(renderButton(thumb));
-                              });
-                        }
-                        else {
-                           const div = document.createElement('div');
-                           div.id = SELECTOR_OVERLAY_ID_NAME;
-                           div.append(renderButton(thumb));
-                           container.append(div);
-                        }
-                     }
-                     // if (vidId = NOVA.queryURL.get('v', thumb.href)) {
-                     // }
-                  });
-               break;
+               const
+                  vm = data.content?.lockupViewModel || data.content?.shortsLockupViewModel || data,
+                  items = data.menu?.menuRenderer?.items || getPath(vm, LOCKUP_MENU_PATH) || getPath(vm, SHORTS_MENU_PATH);
+
+               if (!Array.isArray(items)) continue;
+
+               const menu = { length: items.length };
+               for (let index = 0; index < items.length; index++) {
+                  const
+                     d = items[index].menuServiceItemRenderer || items[index].listItemViewModel,
+                     kind = ICON_KIND[getIcon(d)];
+                  if (kind && !menu[kind]) {
+                     menu[kind] = { index, text: (d.title?.content || d.text?.simpleText || d.text?.runs?.map(r => r.text).join('') || '').trim() };
+                  }
+               }
+               return menu;
+            }
+         } catch { }
+         return null;
+      }
+
+      function getItemIcon(el) {
+         try {
+            const data = getData(el);
+            return getIcon(data) || getIcon(data?.data) || getIcon(data?.props?.data);
+         } catch { }
+      }
+
+      function getIcon(data) {
+         return data?.icon?.iconType || data?.leadingImage?.sources?.[0]?.clientResource?.imageName;
+      }
+
+      // the data of a site element (the plugins run in the page)
+      function getData(el) {
+         const
+            inst = el.polymerController || el.inst || el.__instance || el,
+            // 2025 markup: "data" of the element is a symbol, the data is in "rawProps"
+            raw = inst.rawProps?.data,
+            data = typeof raw == 'function' ? raw() : (inst.__data?.data || raw || inst.data);
+         return data && typeof data == 'object' ? data : undefined;
+      }
+
+      function getPath(obj, path) {
+         for (const key of path) {
+            if (!obj) return;
+            obj = obj[key];
          }
+         return obj;
       }
 
+      function renderPanel() {
+         const div = document.createElement('div');
+         div.className = CLASS_NAME;
+
+         kinds.forEach(kind => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.dataset.kind = kind;
+            btn.setAttribute('aria-label', ACTIONS[kind].label);
+            div.append(btn);
+         });
+
+         // the panel is in the link of the video: a click must not open it or start the preview
+         div.addEventListener('click', evt => {
+            evt.preventDefault();
+            evt.stopPropagation();
+            const btn = evt.target.closest('button');
+            if (btn && !busy && btn.dataset.state != 'fail') dismiss(btn);
+         });
+         ['pointerdown', 'mousedown', 'touchstart'].forEach(type => div.addEventListener(type, evt => evt.stopPropagation(), { passive: true }));
+         div.addEventListener('dragstart', evt => evt.preventDefault());
+
+         return div;
+      }
+
+   },
+   options: {
+      thumbs_not_interested_channel: {
+         _tagName: 'input',
+         label: 'Also add "Don\'t recommend channel"',
+         // 'label:zh': '',
+         // 'label:ja': '',
+         // 'label:ko': '',
+         // 'label:vi': '',
+         // 'label:id': '',
+         // 'label:es': '',
+         // 'label:pt': '',
+         // 'label:fr': '',
+         // 'label:it': '',
+         // 'label:tr': '',
+         // 'label:de': '',
+         // 'label:pl': '',
+         // 'label:ua': '',
+         type: 'checkbox',
+         checked: true,
+      },
    },
 });

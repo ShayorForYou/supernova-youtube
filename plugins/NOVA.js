@@ -689,11 +689,22 @@ const NOVA = {
                return;
             }
 
-            // Try using document.adoptedStyleSheets
+            // One sheet of Supernova, put into document.adoptedStyleSheets once.
+            // Before, every push put a new sheet there by assigning the whole list again, a dozen times on a page load.
+            // Other extensions that follow the list (Dark Reader adds a dark copy of every sheet) then reworked
+            // it on every change, and with them the tab of YouTube froze on opening a video
             if (window.CSSStyleSheet && window.CSSStyleSheet.prototype.replaceSync) {
-               const sheet = new CSSStyleSheet();
-               sheet.replaceSync(source);
-               document.adoptedStyleSheets = [sheet, ...document.adoptedStyleSheets];
+               const state = NOVA.css;
+               if (!state.sheet) {
+                  state.sheet = new CSSStyleSheet();
+                  state.chunks = [];
+               }
+               // the newer first: an earlier push wins over a later one, as when each had its own sheet
+               state.chunks.unshift(source);
+               state.sheet.replaceSync(state.chunks.join('\n'));
+               if (!document.adoptedStyleSheets.includes(state.sheet)) {
+                  document.adoptedStyleSheets = [state.sheet, ...document.adoptedStyleSheets];
+               }
             }
             // Fallback to sheet.textContent
             else if (document.head) {
@@ -1682,16 +1693,10 @@ const NOVA = {
 
          this.dragging.target = target_el;
 
-         // touchs
-         document.addEventListener('touchstart', this.dragStart);
-         document.addEventListener('touchend', this.dragEnd);
-         document.addEventListener('touchmove', this.draging);
-         // // document.addEventListener('focusin', this..bind(this));
-         // // document.addEventListener('focusout', this..bind(this));
-         // mouse
-         document.addEventListener('mousedown', this.dragStart);
-         document.addEventListener('mouseup', this.dragEnd);
-         document.addEventListener('mousemove', this.draging);
+         // Performance: only the start of a drag is listened to. The moves of the pointer over the page are listened to
+         // only while dragging (see dragStart). Passive: nothing here cancels the event, so scrolling is not delayed
+         document.addEventListener('touchstart', this.dragStart, { passive: true });
+         document.addEventListener('mousedown', this.dragStart, { passive: true });
 
          // css on moving
          // NOVA.css.push(
@@ -1712,22 +1717,27 @@ const NOVA = {
 
       disable() {
          this.log('dragDisable', this.dragging);
+         if (this.dragging.moving) this.dragEnd();
          this.dragging.target = null;
 
-         // touchs
          document.removeEventListener('touchstart', this.dragStart);
-         document.removeEventListener('touchend', this.dragEnd);
-         document.removeEventListener('touchmove', this.draging);
-         // document.removeEventListener('focusin', this..bind(this));
-         // document.removeEventListener('focusout', this..bind(this));
-         // mouse
          document.removeEventListener('mousedown', this.dragStart);
-         document.removeEventListener('mouseup', this.dragEnd);
-         document.removeEventListener('mousemove', this.draging);
+      }
+
+      // the listeners of a drag in progress. Capture: while dragging the target lets the pointer through,
+      // and an element of the site under it may stop the event before it comes up to the document
+      listenMoves(add) {
+         const
+            method = add ? 'addEventListener' : 'removeEventListener',
+            options = { capture: true, passive: true };
+         document[method]('touchmove', this.draging, options);
+         document[method]('touchend', this.dragEnd, options);
+         document[method]('mousemove', this.draging, options);
+         document[method]('mouseup', this.dragEnd, options);
       }
 
       dragStart(evt) {
-         if (!this.dragging.target.contains(evt.target)) return;
+         if (!this.dragging.target?.contains(evt.target)) return;
          // if (!evt.target.querySelector(PINNED_SELECTOR)) return; // Doesn't work
          this.log('dragStart', this.dragging);
 
@@ -1736,6 +1746,7 @@ const NOVA = {
          this.dragging.initial.y = targetY - (this.dragging.offset.y || 0);
 
          this.dragging.moving = true;
+         this.listenMoves(true);
       }
 
       dragEnd(evt) {
@@ -1746,21 +1757,23 @@ const NOVA = {
          this.dragging.initial.y = this.dragging.current.y;
 
          this.dragging.moving = false;
-         this.dragging.target.style.pointerEvents = null;
-         this.dragging.target.removeAttribute(this.dragging.attrOnMoving); // unmark after moved
-         document.body.style.cursor = '';
+         this.listenMoves(false);
+         if (this.dragging.target?.hasAttribute(this.dragging.attrOnMoving)) {
+            this.dragging.target.style.pointerEvents = null;
+            this.dragging.target.removeAttribute(this.dragging.attrOnMoving); // unmark after moved
+            document.body.style.cursor = '';
+         }
       }
 
       draging(evt) {
          if (!this.dragging.moving) return;
          this.log('draging', this.dragging);
 
-         this.dragging.target.style.pointerEvents = 'none';
-         // document.body.style.cursor = 'grab';
-         document.body.style.cursor = 'move';
-
+         // once per drag, not on every move
          if (!this.dragging.target.hasAttribute(this.dragging.attrOnMoving)) {
             this.dragging.target.setAttribute(this.dragging.attrOnMoving, true); // mark on moving
+            this.dragging.target.style.pointerEvents = 'none';
+            document.body.style.cursor = 'move';
          }
 
          const { targetX, targetY } = this.getTargetCoordinates(evt);

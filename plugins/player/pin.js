@@ -61,6 +61,13 @@ window.nova_plugins.push({
 
       let makeDraggable;
 
+      // YouTube names the container of the player for its resize animation ("view-transition-name"). That makes
+      // the container a layer of its own: the pinned player stayed in it, under the comments. Not while pinned
+      NOVA.css.push(
+         `:is(#player, #player-container-inner, #player-container, ytd-player):has(${PINNED_SELECTOR}) {
+            view-transition-name: none !important;
+         }`);
+
       // toggle pin state
       document.addEventListener('scroll', () => { // fix bug when initial (document.documentElement.scrollHeight != window.innerHeight) and it's running IntersectionObserver
          // NOVA.waitSelector('#player-container')
@@ -75,7 +82,10 @@ window.nova_plugins.push({
                   // if (document.documentElement.scrollHeight < window.innerHeight) return;
                   // console.debug('', document.documentElement.scrollHeight , window.innerHeight);
                   // leave viewport
+                  // only a real change of the state
+                  const isPinned = movie_player.classList.contains(CLASS_VALUE);
                   if (entry.isIntersecting) {
+                     if (!isPinned) return;
                      movie_player.classList.remove(CLASS_VALUE);
                      makeDraggable.reset(); // reset current pos (old coordinates are saved)
                      makeDraggable.disable(); // prevent unintended use
@@ -85,14 +95,16 @@ window.nova_plugins.push({
                   else if (!document.fullscreenElement // fix bug on scroll in fullscreen player mode
                      && document.documentElement.scrollTop // fix bug on exit fullscreen mode (issue #69 of the original project)
                   ) {
+                     if (isPinned) return;
                      movie_player.classList.add(CLASS_VALUE);
                      // add drag
                      makeDraggable.init(movie_player);
                      // dragElement(player); // incorrect work
                      if (makeDraggable.dragging.final) makeDraggable.moveByCoordinates(makeDraggable.dragging.final); // restore pos
                   }
+                  else return; // nothing changed
 
-                  window.dispatchEvent(new Event('resize')); // fix: restore player size on pin/unpin
+                  fitPlayer(); // fix: restore player size on pin/unpin
                }, {
                   // issue #28 of the original project
                   // threshold: (+user_settings.player_float_scroll_sensivity_range / 100) || .5, // set offset 0.X means trigger if atleast X0% of element in viewport
@@ -191,6 +203,14 @@ window.nova_plugins.push({
                // });
             }
          });
+
+      // The video fits the new size of the player.
+      // Performance: only the player. A "resize" of the window made the whole watch page restyle itself
+      // (the width of the sidebar, the space below the player): a freeze of about 0.3 s on every pin and unpin
+      function fitPlayer() {
+         if (typeof movie_player.setInternalSize == 'function') movie_player.setInternalSize();
+         else window.dispatchEvent(new Event('resize'));
+      }
 
       // function chooseAspectRatio(width, height) {
       //    const ratio = width / height;
@@ -348,7 +368,7 @@ window.nova_plugins.push({
          btnUnpin.addEventListener('click', () => {
             player.classList.remove(CLASS_VALUE);
             makeDraggable.reset('clear_final');
-            window.dispatchEvent(new Event('resize')); // fix: restore player size if unpinned
+            fitPlayer(); // fix: restore player size if unpinned
          });
          player.append(btnUnpin);
 

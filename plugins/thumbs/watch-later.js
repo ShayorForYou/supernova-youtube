@@ -40,7 +40,7 @@ window.nova_plugins.push({
 
       const
          MENU_ITEM_NEW_SELECTOR = 'tp-yt-iron-dropdown:not([aria-hidden="true"]) yt-list-item-view-model',
-         SELECTOR_OVERLAY_ID_NAME = 'nova-thumb-overlay', // shared container for [thumbs-not-interested] plugin
+         SELECTOR_OVERLAY_ID_NAME = 'nova-thumb-overlay', // [thumbs-not-interested] moves its panel below it
          SELECTOR_CLASS_NAME = 'nova-thumbs-watch-later-btn',
          thumbsSelectors = [
             'ytd-rich-item-renderer', // home, channel, feed

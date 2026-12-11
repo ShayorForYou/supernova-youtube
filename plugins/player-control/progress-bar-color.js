@@ -1,7 +1,7 @@
 window.nova_plugins.push({
    id: 'player-progress-bar-color',
    title: 'Player progress bar color',
-   desc: "Your own color for the player progress bar: one color or a gradient, with a soft glow, also for the volume slider",
+   desc: "Your own color for the player progress bar: one color or a gradient, also for the volume slider",
    // 'title:zh': '播放器进度条颜色',
    // 'title:ja': 'プレーヤーのプログレスバーの色',
    // 'title:ko': '',
@@ -40,41 +40,12 @@ window.nova_plugins.push({
          }
          .html5-video-player .ytp-play-progress {
             background-color: var(--nova-bar-start) !important;
-            background-image: linear-gradient(to right, var(--nova-bar-start), var(--nova-bar-end)) !important;
+            /* one color: a plain fill, no image to paint */
+            background-image: ${colorStart == colorEnd ? 'none' : 'linear-gradient(to right, var(--nova-bar-start), var(--nova-bar-end))'} !important;
          }
          .html5-video-player .ytp-scrubber-button {
             background: var(--nova-bar-end) !important;
          }`;
-
-      if (user_settings.player_progress_bar_glow) {
-         const
-            // 1..10 in the settings
-            strength = Math.min(10, Math.max(1, Number(user_settings.player_progress_bar_glow_strength) || 5)) / 10,
-            px = value => value.toFixed(1) + 'px',
-            glow = percent => `color-mix(in srgb, var(--nova-bar-end) ${Math.round(percent)}%, transparent)`,
-            // a bright thin edge and a wide soft halo around it
-            edge = `0 0 ${px(1 + strength * 2)} ${glow(55 + strength * 45)}`,
-            halo = `0 0 ${px(3 + strength * 11)} ${glow(35 + strength * 50)}`;
-
-         // the bar cuts off everything outside of it, the glow too
-         css +=
-            `.html5-video-player .ytp-progress-list {
-               overflow: visible !important;
-            }
-            .html5-video-player .ytp-play-progress {
-               filter: drop-shadow(${edge}) drop-shadow(${halo});
-            }
-            .html5-video-player .ytp-scrubber-button {
-               box-shadow: 0 0 0 ${px(1 + strength * 3)} ${glow(22)}, ${edge}, 0 0 ${px(6 + strength * 14)} ${px(strength * 2)} ${glow(45 + strength * 45)};
-            }`;
-
-         if (user_settings.player_progress_bar_volume) {
-            css +=
-               `.html5-video-player .ytp-volume-slider-handle {
-                  box-shadow: ${edge}, ${halo};
-               }`;
-         }
-      }
 
       if (user_settings.player_progress_bar_volume) {
          // ::before is the filled part of the volume slider
@@ -149,23 +120,6 @@ window.nova_plugins.push({
          value: '#b44dff',
          label: 'Second color',
          'data-dependent': { 'player_progress_bar_two_colors': true },
-      },
-      player_progress_bar_glow: {
-         _tagName: 'input',
-         label: 'Glow',
-         type: 'checkbox',
-         title: 'A light glow of the same color around the bar',
-      },
-      player_progress_bar_glow_strength: {
-         _tagName: 'input',
-         label: 'Glow strength',
-         type: 'range',
-         min: 1,
-         max: 10,
-         step: 1,
-         value: 5,
-         title: 'From a light edge to a strong halo',
-         'data-dependent': { 'player_progress_bar_glow': true },
       },
       player_progress_bar_volume: {
          _tagName: 'input',
