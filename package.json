@@ -1,6 +1,6 @@
 {
   "name": "supernova-youtube",
-  "version": "1.3.7",
+  "version": "2.0.0",
   "private": true,
   "description": "Supernova for YouTube: 90+ optional tweaks for the player, thumbnails, comments and more. Chrome extension and userscript. Continuation of Nova YouTube.",
   "license": "Apache-2.0",

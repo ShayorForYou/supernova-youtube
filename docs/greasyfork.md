@@ -4,9 +4,10 @@ This is a continuation of [Nova YouTube](https://github.com/raingart/Nova-YouTub
 
 ## What it can do
 
-- Player: default quality, speed and volume on the mouse wheel, resume where you stopped, theater mode, pinned player while scrolling, SponsorBlock
+- Lighter playback: the Video codec plugin plays the codec your video card decodes instead of AV1/VP9 on the processor, which cut processor load from 189% to 59% of a core in our test
+- Player: default quality, speed and volume on the mouse wheel, resume where you stopped, theater mode, pinned player while scrolling, SponsorBlock with undo on Enter
 - Player controls: extra buttons such as loop and screenshot, time remaining, custom subtitles, hotkeys
-- Thumbnails: hide Shorts, live streams, mixes and watched videos, block by title or channel, more thumbnails in a row
+- Thumbnails: hide Shorts (home, search, subscriptions, the menu), live streams, mixes and watched videos, block by title or channel, more thumbnails in a row
 - Below the video: full publication date, dislike count, transcript, expanded description
 - Comments, sidebar, playlists and header: hide or collapse them, sort comments, playlist duration, compact header
 

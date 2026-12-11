@@ -401,7 +401,11 @@ window.nova_plugins.push({
                return console.error('vid not HTMLElement:', chaptersContainer);
             }
 
-            await NOVA.waitUntil(() => !isNaN(vid.duration), 1000); // 1sec
+            // The value that "waitUntil" found is used:
+            // "vid.duration" may be reset again before "await" returns (the player reloads the video)
+            const duration = await NOVA.waitUntil(() => (vid.duration > 0) ? vid.duration : undefined, 1000, 60) // 1sec, up to 1min
+               .catch(() => NaN);
+            if (isNaN(duration)) return; // the video did not load
 
             switch (NOVA.currentPage) {
                case 'watch':
@@ -411,17 +415,22 @@ window.nova_plugins.push({
                   //       btn.click();
                   //       this.from_description(vid.duration);
                   //    });
-                  this.from_description(vid.duration);
+                  this.from_description(duration);
                   break;
 
                // embed don't have description
                case 'embed':
                   // fix loaded - window.ytPubsubPubsubInstance and chaptersContainer to from_div
                   let chaptersContainer;
-                  await NOVA.waitUntil(() => (chaptersContainer = document.body.querySelector('.ytp-chapters-container'))
-                     && chaptersContainer?.children.length > 1, 1000); // 1sec
+                  // the parts of the chapters. A video without chapters has one part: then the container as it is
+                  await NOVA.waitUntil(() => {
+                     chaptersContainer = document.body.querySelector('.ytp-chapters-container');
+                     return chaptersContainer?.children.length > 1 || undefined;
+                  }, 1000, 5) // 1sec, up to 5sec
+                     .catch(() => { });
 
-                  this.renderChaptersMarkers(vid.duration) || this.from_div(chaptersContainer);
+                  this.renderChaptersMarkers(duration);
+                  if (chaptersContainer) this.from_div(chaptersContainer);
                   break;
             }
 

@@ -34,7 +34,7 @@ test('keeps unknown keys and does not change the source', () => {
 
 test('survives broken input', () => {
    for (const input of [undefined, null, 'text', 5]) {
-      assert.deepEqual(plain(SettingsMigration.apply(input)), { settings: {}, renamed: [] });
+      assert.deepEqual(plain(SettingsMigration.apply(input)), { settings: {}, renamed: [], keptOff: [] });
    }
 });
 
@@ -43,4 +43,23 @@ test('the table has no loops and no key renamed to itself', () => {
       assert.notEqual(SettingsMigration.keyRenames[key], key);
       assert.equal(typeof SettingsMigration.resolveKey(key), 'string'); // would hang or throw on a loop
    }
+});
+
+test('a switch that became on by default stays off for a plugin that was on', () => {
+   let { settings, keptOff } = SettingsMigration.apply({ 'thumbs-hide': 'on', thumbs_hide_live: true });
+   assert.equal(settings.thumbs_hide_shorts, false);
+   assert.deepEqual(plain(keptOff), ['thumbs_hide_shorts']);
+
+   // a saved choice is kept
+   ({ settings, keptOff } = SettingsMigration.apply({ 'thumbs-hide': 'on', thumbs_hide_shorts: true }));
+   assert.equal(settings.thumbs_hide_shorts, true);
+   assert.equal(keptOff.length, 0);
+
+   // the plugin is off: nothing is added, it gets the new default when turned on
+   ({ settings } = SettingsMigration.apply({ 'video-rate': true }));
+   assert.equal(Object.hasOwn(settings, 'thumbs_hide_shorts'), false);
+
+   // the old key "shorts-disable" is renamed, not overwritten
+   ({ settings } = SettingsMigration.apply({ 'thumbs-hide': 'on', 'shorts-disable': true }));
+   assert.equal(settings.thumbs_hide_shorts, true);
 });

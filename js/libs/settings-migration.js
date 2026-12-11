@@ -90,14 +90,21 @@ const SettingsMigration = {
       return key;
    },
 
+   // A switch that became on by default. A plugin that was on before keeps it off:
+   // an unchecked switch was not saved, and the settings page would show it on
+   // 'plugin-id': ['option_key'],
+   newDefaultsOn: {
+      'thumbs-hide': ['thumbs_hide_shorts'],
+   },
+
    /**
     * @param  {object} settings
-    * @return {{ settings: object, renamed: Array<[string, string]> }} a new object, the input is not changed
+    * @return {{ settings: object, renamed: Array<[string, string]>, keptOff: string[] }} a new object, the input is not changed
    */
    apply(settings) {
-      const result = {}, renamed = [];
+      const result = {}, renamed = [], keptOff = [];
 
-      if (!settings || typeof settings !== 'object') return { settings: result, renamed };
+      if (!settings || typeof settings !== 'object') return { settings: result, renamed, keptOff };
 
       // current keys first: a value saved under the new name wins over an outdated one
       for (const key of Object.keys(settings)) {
@@ -109,6 +116,14 @@ const SettingsMigration = {
          if (!Object.hasOwn(result, newKey)) result[newKey] = settings[key];
          renamed.push([key, newKey]);
       }
-      return { settings: result, renamed };
+      for (const [pluginId, keys] of Object.entries(this.newDefaultsOn)) {
+         if (!Object.hasOwn(result, pluginId)) continue;
+         keys.forEach(key => {
+            if (Object.hasOwn(result, key)) return;
+            result[key] = false;
+            keptOff.push(key);
+         });
+      }
+      return { settings: result, renamed, keptOff };
    },
 };

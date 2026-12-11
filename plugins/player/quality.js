@@ -133,8 +133,19 @@ window.nova_plugins.push({
             if ((1 === state || 3 === state) && !player_state.quality_lock) {
                player_state.quality_lock = true;
 
-               let availableQualityList;
-               await NOVA.waitUntil(() => (availableQualityList = movie_player.getAvailableQualityLevels()) && availableQualityList.length, 50); // 50ms
+               // The list is empty until the player knows the formats of the video: an embed buffers before it.
+               // Without "auto": it is not a quality
+               let availableQualityList = await NOVA.waitUntil(() => {
+                  const list = movie_player.getAvailableQualityLevels?.()?.filter(quality => quality != 'auto');
+                  return list?.length ? list : undefined;
+               }, 50, 10) // 50ms, up to 10sec
+                  .catch(() => null);
+
+               // the video did not load: try again on the next state of the player
+               if (!availableQualityList) {
+                  player_state.quality_lock = false;
+                  return;
+               }
 
                // Set premium quality if available
                if (user_settings.video_quality_premium) {
@@ -168,11 +179,9 @@ window.nova_plugins.push({
                // incorrect window size definition in embed
                // set max quality limit (screen resolution (not viewport) + 30%)
                const maxWidth = (NOVA.currentPage == 'watch') ? screen.width : window.innerWidth;
-               const maxQualityIdx = availableQualityList.findIndex(i => qualityFormatListWidth[i] <= (maxWidth * 1.3));
-               if (maxQualityIdx === -1) {
-                  console.error('maxQualityIdx', maxQualityIdx);
-                  return;
-               }
+               let maxQualityIdx = availableQualityList.findIndex(i => qualityFormatListWidth[i] <= (maxWidth * 1.3));
+               // the player is smaller than every quality (a small embed): the lowest one
+               if (maxQualityIdx === -1) maxQualityIdx = availableQualityList.length - 1;
 
                availableQualityList = availableQualityList.slice(maxQualityIdx);
 

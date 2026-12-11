@@ -1,7 +1,7 @@
 window.nova_plugins.push({
    id: 'player-progress-bar-color',
    title: 'Player progress bar color',
-   desc: "Your own color for the player progress bar: one color or a gradient, also for the volume slider",
+   desc: "Your own color for the player progress bar, also for the volume slider",
    // 'title:zh': '播放器进度条颜色',
    // 'title:ja': 'プレーヤーのプログレスバーの色',
    // 'title:ko': '',
@@ -20,31 +20,24 @@ window.nova_plugins.push({
    _runtime: user_settings => {
 
       // "No gradient" keeps the red of YouTube and only removes its pink end
-      const isBrandRed = Boolean(user_settings.player_progress_bar_gradient);
-      const colorStart = isBrandRed
+      const color = user_settings.player_progress_bar_gradient
          ? 'var(--yt-spec-static-brand-red, #f03)'
          : safeColor(user_settings.player_progress_bar_color, '#0089ff');
-      const colorEnd = (!isBrandRed && user_settings.player_progress_bar_two_colors)
-         ? safeColor(user_settings.player_progress_bar_color2, '#b44dff')
-         : colorStart;
 
-      // background-image, not background: on a video with chapters YouTube sets the size and the position
-      // of the image on every chapter, which makes one gradient go through all of them
       let css =
          `.html5-video-player {
-            --nova-bar-start: ${colorStart};
-            --nova-bar-end: ${colorEnd};
+            --nova-bar-color: ${color};
          }
          .html5-video-player .ytp-swatch-background-color {
-            background-color: var(--nova-bar-start) !important;
+            background-color: var(--nova-bar-color) !important;
          }
          .html5-video-player .ytp-play-progress {
-            background-color: var(--nova-bar-start) !important;
-            /* one color: a plain fill, no image to paint */
-            background-image: ${colorStart == colorEnd ? 'none' : 'linear-gradient(to right, var(--nova-bar-start), var(--nova-bar-end))'} !important;
+            background-color: var(--nova-bar-color) !important;
+            /* a plain fill: without the gradient of YouTube (its pink end) */
+            background-image: none !important;
          }
          .html5-video-player .ytp-scrubber-button {
-            background: var(--nova-bar-end) !important;
+            background: var(--nova-bar-color) !important;
          }`;
 
       if (user_settings.player_progress_bar_volume) {
@@ -52,7 +45,7 @@ window.nova_plugins.push({
          css +=
             `.html5-video-player .ytp-volume-slider-handle,
             .html5-video-player .ytp-volume-slider-handle::before {
-               background: var(--nova-bar-end) !important;
+               background: var(--nova-bar-color) !important;
             }`;
       }
 
@@ -106,20 +99,6 @@ window.nova_plugins.push({
          // 'label:ua': '',
          type: 'checkbox',
          // title: 'Replace gradient red-pink color',
-      },
-      player_progress_bar_two_colors: {
-         _tagName: 'input',
-         label: 'Gradient',
-         type: 'checkbox',
-         title: 'The bar goes from the first color to the second one',
-         'data-dependent': { 'player_progress_bar_gradient': '!true' },
-      },
-      player_progress_bar_color2: {
-         _tagName: 'input',
-         type: 'color',
-         value: '#b44dff',
-         label: 'Second color',
-         'data-dependent': { 'player_progress_bar_two_colors': true },
       },
       player_progress_bar_volume: {
          _tagName: 'input',

@@ -40,6 +40,7 @@ else {
       GM_setValue(configStoreName, user_settings);
    }
    else {
+      Plugins.runEarly({ 'user_settings': user_settings, 'issues_url': BUILD_INFO.issuesUrl });
       appLander();
 
       // export conf. For compatibility with other scripts (read only)

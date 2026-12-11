@@ -303,13 +303,17 @@ const NOVA = {
    },
 
    /**
+    * Checks the condition until it returns a truthy value, and resolves with this value.
+    * While it returns a falsy one (undefined, null, false, 0, '', NaN) it waits.
     * @param  {function} condition_fn
-    * @param  {int*} check_period
-    * @param  {int*} destroy_after - destructure self after in sec
-    * @return {Promise<fn>}
+    * @param  {int*} check_period - in ms
+    * @param  {int*} destroy_after - in sec: then rejects. 0 - without a limit (the default): a video
+    *                                in a tab opened in the background loads only when the tab is shown
+    * @return {Promise<*>}
    */
    // await NOVA.waitUntil(condition_fn, 500) // 500ms
-   waitUntil(condition_fn = required(), check_period = 500, destroy_after = (60 * 1000)) {
+   // await NOVA.waitUntil(condition_fn, 500, 10).catch(() => { }) // 500ms, up to 10sec
+   waitUntil(condition_fn = required(), check_period = 500, destroy_after = 0) {
       if (typeof condition_fn !== 'function') {
          console.error('condition is not a function:', typeof condition_fn, condition_fn);
          return Promise.reject(new Error('Condition function is required'));
@@ -320,8 +324,8 @@ const NOVA = {
          return Promise.reject(new Error('Check period must be a finite number'));
       }
 
-      if (!Number.isFinite(destroy_after)) {
-         console.error('timeout must be a positive number:', destroy_after);
+      if (!Number.isFinite(destroy_after) || destroy_after < 0) {
+         console.error('timeout must be a positive number or 0:', destroy_after);
          return Promise.reject(new Error('Destroy timeout must be a finite number'));
       }
 
@@ -330,10 +334,10 @@ const NOVA = {
          const checkCondition = () => {
             try {
                const result = condition_fn();
-               if (result !== undefined) { // Ensure the function returns a value
+               if (result) {
                   resolve(result); // Resolve with the actual output of condition_fn
                }
-               else if ((Date.now() - startTime) > destroy_after * 1000) {
+               else if (destroy_after && (Date.now() - startTime) > destroy_after * 1000) {
                   reject(new Error('Timeout reached'));
                }
                else {
@@ -2861,7 +2865,8 @@ const NOVA = {
             filterBtn.append((function createFilterIcon() {
                const iconBtn = document.createElement('span');
                iconBtn.className = 'yt-spec-button-shape-next__icon';
-               iconBtn.style.height = '100%';
+               // a fixed size: in the flex header of the search the "100%" grew to 200px
+               Object.assign(iconBtn.style, { display: 'block', width: '24px', height: '24px', margin: 0 });
 
                const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
                svg.setAttribute('viewBox', '-50 -50 400 400');
@@ -2881,12 +2886,24 @@ const NOVA = {
                return iconBtn;
             })());
 
-            filterBtn.title = 'Toggle NOVA plugin [thumbs-hide]';
+            filterBtn.title = 'Supernova: show the hidden videos for a moment / hide them again';
+            filterBtn.setAttribute('aria-label', filterBtn.title);
             // filterBtn.style.cssText = '';
             Object.assign(filterBtn.style, {
+               display: 'inline-flex',
+               alignItems: 'center',
+               justifyContent: 'center',
+               alignSelf: 'center',
+               flex: 'none',
+               boxSizing: 'border-box',
+               width: '40px',
+               height: '40px',
+               padding: 0,
                border: 0,
+               borderRadius: '50%',
+               background: 'transparent',
+               color: 'var(--yt-spec-text-primary)',
                cursor: 'pointer',
-               scale: .7,
             });
             filterBtn.addEventListener('click', () => {
                document.body.classList.toggle('nova-thumbs-unhide');

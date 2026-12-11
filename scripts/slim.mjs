@@ -16,7 +16,7 @@ import * as acorn from 'acorn';
 const PARSE = { ecmaVersion: 'latest', sourceType: 'script', allowReturnOutsideFunction: true };
 
 /** What "Plugins.run" (js/plugins.js) reads from a plugin. The rest is for the settings page. */
-export const RUNTIME_KEYS = ['id', 'title', 'run_on_pages', 'restart_on_location_change', '_runtime'];
+export const RUNTIME_KEYS = ['id', 'title', 'run_on_pages', 'restart_on_location_change', '_runtime', '_document_start'];
 
 const fail = (file, message) => { throw new Error(`${file}: ${message}`); };
 

@@ -163,7 +163,8 @@ test('the plugin without its description for the settings page still registers a
 
       assert.deepEqual(Object.keys(runtime), Object.keys(full).filter(key => RUNTIME_KEYS.includes(key)), file);
       for (const key of Object.keys(runtime)) {
-         if (key != '_runtime') assert.deepEqual(runtime[key], full[key], `${file}: ${key}`);
+         if (typeof full[key] != 'function') assert.deepEqual(runtime[key], full[key], `${file}: ${key}`);
+         else assert.equal(typeof runtime[key], 'function', `${file}: ${key}`);
       }
       assert.equal(typeof runtime._runtime, 'function', file);
    }

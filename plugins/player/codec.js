@@ -1,0 +1,191 @@
+/* global exportFunction, cloneInto -- Firefox: API of the sandbox of a userscript */
+// for test:
+// https://www.youtube.com/watch?v=aqz-KE-bpKQ - AV1 by default (1080p60, 4K)
+// https://www.youtube.com/watch?v=LXb3EKWsInQ - VP9 by default
+// "Stats for nerds" (right click on the video) shows the codec that plays: av01, vp09 or avc1
+
+// YouTube picks AV1 or VP9 even when the video card cannot decode them: then the processor does it.
+// On a laptop without AV1/VP9 decoding in hardware (Intel HD 520) 1080p60 took 3 times more processor time
+// with AV1 or VP9 than with H.264, that the video card decodes.
+// The player asks the browser which formats it can play. The plugin answers "no" for the avoided codecs,
+// and YouTube takes the next one. It must answer before the player asks first: the work is done
+// in "_document_start", that is called as soon as the settings are known, before the page is loaded.
+
+window.nova_plugins.push({
+   id: 'video-codec',
+   title: 'Video codec',
+   run_on_pages: 'watch, embed',
+   section: 'player',
+   desc: 'Lower processor and battery use: plays the codec your video card decodes instead of AV1/VP9 decoded by the processor',
+   _document_start: user_settings => {
+
+      // alt1 - https://github.com/erkserkserks/h264ify
+      // alt2 - https://github.com/alextrv/enhanced-h264ify
+
+      const
+         win = (typeof unsafeWindow == 'object' && unsafeWindow) || window,
+         MODE = user_settings.video_codec_avoid || 'auto',
+         CACHE_NAME = 'nova-video-codec-auto',
+         // a family of codecs by the name in the "codecs" parameter: "av01.0.08M.08", "vp09.00.40.08", "vp9", "avc1.4d401f"
+         FAMILY = {
+            av1: codec => codec.startsWith('av01'),
+            vp9: codec => codec == 'vp9' || codec.startsWith('vp9.') || codec.startsWith('vp09'),
+         },
+         // for the check of the device. 1080p, 8 bit
+         PROBE = {
+            av1: 'video/mp4; codecs="av01.0.08M.08"',
+            vp9: 'video/webm; codecs="vp09.00.40.08"',
+            h264: 'video/mp4; codecs="avc1.4d4028"',
+         },
+         MediaSourceAPI = win.MediaSource,
+         isTypeSupported = MediaSourceAPI?.isTypeSupported?.bind(MediaSourceAPI),
+         decodingInfo = win.navigator.mediaCapabilities?.decodingInfo?.bind(win.navigator.mediaCapabilities);
+
+      if (!isTypeSupported) return;
+
+      // the browser can play without the avoided codecs: never leave the player without a video format
+      const canPlay = family => isTypeSupported(PROBE[family]);
+
+      // families of codecs that are answered "not supported"
+      let avoid = [];
+
+      switch (MODE) {
+         case 'av1':
+            avoid = keepPlayable(['av1']);
+            break;
+
+         case 'av1-vp9':
+            avoid = keepPlayable(['av1', 'vp9']);
+            break;
+
+         // codecs that the device decodes without the processor. The browser answers it asynchronously:
+         // until then the answer of the last page (the device does not change)
+         default:
+            avoid = keepQuality(keepPlayable(readCache()));
+            detectHardware()
+               .then(families => {
+                  families = keepPlayable(families);
+                  writeCache(families);
+                  avoid = keepQuality(families);
+               })
+               .catch(err => console.warn('video-codec: the device check failed:', err));
+            break;
+      }
+
+      hook();
+
+      function keepPlayable(families) {
+         if (!Array.isArray(families)) return [];
+         const
+            result = families.filter(family => FAMILY[family]),
+            rest = ['av1', 'vp9', 'h264'].filter(family => !result.includes(family));
+         // H.264 is the last one: without it only AV1 is avoided, and only if VP9 can play
+         if (!rest.some(canPlay)) {
+            return (result.includes('av1') && canPlay('vp9')) ? ['av1'] : [];
+         }
+         return result;
+      }
+
+      // YouTube has H.264 up to 1080p. A higher quality chosen in the plugin "video-quality" is kept: VP9 is not avoided
+      function keepQuality(families) {
+         const
+            ABOVE_1080 = ['highres', 'hd2880', 'hd2160', 'hd1440'],
+            wantsAbove1080 = user_settings.hasOwnProperty('video-quality')
+               && [user_settings.video_quality, user_settings.video_quality_for_fullscreen, user_settings.video_quality_for_music]
+                  .some(quality => ABOVE_1080.includes(quality));
+
+         return wantsAbove1080 ? families.filter(family => family != 'vp9') : families;
+      }
+
+      async function detectHardware() {
+         if (!decodingInfo) return [];
+
+         const check = family => decodingInfo({
+            type: 'media-source',
+            video: { contentType: PROBE[family], width: 1920, height: 1080, bitrate: 4_000_000, framerate: 30 },
+         })
+            .then(info => info.supported && info.powerEfficient)
+            .catch(() => false);
+
+         const [av1, vp9, h264] = await Promise.all(['av1', 'vp9', 'h264'].map(check));
+         const result = [];
+         // only if a codec that the device decodes is left: else avoiding gives nothing
+         if (!av1 && (vp9 || h264)) result.push('av1');
+         if (!vp9 && h264) result.push('vp9');
+         return result;
+      }
+
+      function readCache() {
+         try {
+            return JSON.parse(localStorage.getItem(CACHE_NAME));
+         } catch {
+            return []; // no access to localStorage (sandboxed iframe) or damaged
+         }
+      }
+
+      function writeCache(families) {
+         try {
+            localStorage.setItem(CACHE_NAME, JSON.stringify(families));
+         } catch { }
+      }
+
+      function isAvoided(type) {
+         if (!avoid.length || typeof type != 'string') return false;
+         // 'video/webm; codecs="vp09.00.51.08.01.01.01.01.00"; width=1920' => ['vp09.00.51.08.01.01.01.01.00']
+         const codecs = type.match(/codecs\s*=\s*"?([^";]+)/i)?.[1]
+            .split(',').map(codec => codec.trim().toLowerCase()) || [];
+         return codecs.some(codec => avoid.some(family => FAMILY[family](codec)));
+      }
+
+      function hook() {
+         // A userscript in Firefox may run in a sandbox: the page can call its functions and read its objects
+         // only after they are given to the page
+         const
+            toPage = fn => (typeof exportFunction == 'function') ? exportFunction(fn, win) : fn,
+            objectToPage = obj => (typeof cloneInto == 'function') ? cloneInto(obj, win) : obj;
+
+         // Media Source Extensions: the player of YouTube
+         [MediaSourceAPI, win.ManagedMediaSource].forEach(api => {
+            if (typeof api?.isTypeSupported != 'function') return;
+            const original = api.isTypeSupported;
+            api.isTypeSupported = toPage(function (type) {
+               return isAvoided(type) ? false : original.apply(this, arguments);
+            });
+         });
+
+         // <video src>
+         const proto = win.HTMLMediaElement?.prototype;
+         if (typeof proto?.canPlayType == 'function') {
+            const original = proto.canPlayType;
+            proto.canPlayType = toPage(function (type) {
+               return isAvoided(type) ? '' : original.apply(this, arguments);
+            });
+         }
+
+         // asked for AV1 by YouTube
+         const capabilities = win.navigator.mediaCapabilities;
+         if (typeof capabilities?.decodingInfo == 'function') {
+            const original = capabilities.decodingInfo;
+            capabilities.decodingInfo = toPage(function (config) {
+               return isAvoided(config?.video?.contentType)
+                  ? win.Promise.resolve(objectToPage({ supported: false, smooth: false, powerEfficient: false, keySystemAccess: null }))
+                  : original.apply(this, arguments);
+            });
+         }
+      }
+   },
+   // everything is done before the page is loaded (see "_document_start")
+   _runtime: () => { },
+   options: {
+      video_codec_avoid: {
+         _tagName: 'select',
+         label: 'Avoid',
+         title: 'Auto: the codecs that your video card does not decode. H.264 is up to 1080p: auto keeps VP9 if "Video quality" is set above 1080p',
+         options: [
+            { label: 'auto', value: 'auto', selected: true },
+            { label: 'AV1', value: 'av1' },
+            { label: 'AV1, VP9', value: 'av1-vp9' },
+         ],
+      },
+   },
+});

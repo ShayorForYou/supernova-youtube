@@ -79,6 +79,8 @@ window.nova_plugins.push({
                segmentsList = allSegments = []; // the segments of the previous video don't apply while the new ones load
                renderSeekbar();
                const list = await loadSegmentsForSkip(id) || [];
+               // after "await": "undoToast" is defined below this function, and the first call is before it
+               undoToast?.hide(); // a toast of the previous video
                if (id !== videoId) return; // another video was opened meanwhile
                segmentsList = [...list]; // a copy: used segments are removed from it, the cache keeps them
                allSegments = list;
@@ -111,6 +113,265 @@ window.nova_plugins.push({
                // the duration of an ad is not the duration of the video: drawn again when the video goes on
                video.addEventListener('durationchange', renderSeekbar);
             }
+
+            // After a skip: "Skipped Ad · 1:12 [↵ Undo]" for a few seconds. Enter or a click goes back to the start
+            // of the part, and it plays: it was taken out of the list, it is not skipped again.
+            // Costs nothing between skips: the countdown is a CSS animation (transform, no timers),
+            // the key is listened to only while the toast is shown, no blur over the video (it is drawn on every frame)
+            // After a skip: Enter (or the button) goes back to the part. While the part plays: Enter skips it again
+            const undoToast = (user_settings.sponsor_block_undo === false) ? null : {
+               ID: 'nova-sponsorblock-undo',
+               SECONDS: 5,
+               el: null,
+               segment: null,
+               mode: null, // 'skipped' | 'watching'
+
+               show(segment, mode = 'skipped') {
+                  const [segmentStart, segmentEnd, category] = segment;
+                  this.segment = segment;
+                  this.mode = mode;
+                  this.videoId = videoId;
+                  if (!this.el) this.create();
+                  if (!this.el.isConnected) movie_player.append(this.el);
+
+                  this.el.style.setProperty('--nova-sb-color', `rgb(${getSegmentColor(category)})`);
+                  // At the top: the bottom has the subtitles (raised over the controls), they would cross it.
+                  // Under the title of the player: ".ytp-overlay-top-left" in full screen, ".ytp-chrome-top" in an embed
+                  const
+                     playerTop = movie_player.getBoundingClientRect().top,
+                     titleBottom = Math.max(0, ...[...movie_player.querySelectorAll('.ytp-chrome-top, .ytp-overlay-top-left')]
+                        .filter(el => el.offsetHeight)
+                        .map(el => el.getBoundingClientRect().bottom - playerTop));
+                  this.el.style.top = (titleBottom > 0 && titleBottom < 300) ? `${Math.round(titleBottom) + 8}px` : '';
+
+                  const
+                     name = categoryNameLabel[category] || category,
+                     duration = NOVA.formatTime.HMS.digit(segmentEnd - segmentStart),
+                     watching = mode === 'watching';
+
+                  this.title.textContent = `${watching ? 'Watching' : 'Skipped'} ${name} · ${duration}`;
+                  this.action.textContent = watching ? 'to skip it' : 'to undo';
+                  this.btn.textContent = watching ? 'Skip' : 'Undo';
+                  this.btn.title = watching ? `Skip the ${name} (Enter)` : `Go back to the ${name} (Enter)`;
+                  this.el.classList.toggle('watching', watching);
+
+                  // a new skip while it is shown: the countdown starts again
+                  this.el.classList.remove('show');
+                  void this.el.offsetWidth;
+                  this.el.classList.add('show');
+
+                  document.addEventListener('keydown', this.onKey, { capture: true });
+                  if (watching) {
+                     this.onTime();
+                     video.addEventListener('timeupdate', this.onTime);
+                  }
+                  else {
+                     video.removeEventListener('timeupdate', this.onTime);
+                  }
+               },
+
+               hide() {
+                  this.el?.classList.remove('show');
+                  this.mode = null;
+                  document.removeEventListener('keydown', this.onKey, { capture: true });
+                  video.removeEventListener('timeupdate', this.onTime);
+               },
+
+               // Enter or the button
+               act() {
+                  const segment = this.segment;
+                  if (!segment || !this.mode) return;
+                  // another video was opened: the toast was for the previous one
+                  if (this.videoId !== videoId) return this.hide();
+
+                  if (this.mode === 'skipped') {
+                     // the part was taken out of the list on the skip: it plays and is not skipped again
+                     video.currentTime = segment[0];
+                     this.show(segment, 'watching');
+                  }
+                  else {
+                     video.currentTime = segment[1];
+                     this.show(segment, 'skipped');
+                  }
+               },
+
+               // the line shows what is left of the part. Out of the part: the toast goes
+               onTime() {
+                  const [segmentStart, segmentEnd] = this.segment;
+                  const time = video.currentTime;
+                  if (time < segmentStart - 1 || time >= segmentEnd) return this.hide();
+                  const left = (segmentEnd - time) / (segmentEnd - segmentStart);
+                  this.el.style.setProperty('--nova-sb-left', Math.min(1, Math.max(0, left)).toFixed(3));
+               },
+
+               onKey(evt) {
+                  if (evt.key !== 'Enter' || evt.repeat
+                     || evt.ctrlKey || evt.altKey || evt.shiftKey || evt.metaKey
+                     || NOVA.editableFocused(evt.target)
+                     // a link or a button that has the focus on the page keeps its Enter
+                     || (evt.target instanceof Element
+                        && evt.target.closest('a[href], button, [role="button"], [role="link"], [role="menuitem"]')
+                        && !evt.target.closest(`#movie_player, #${this.ID}`))
+                  ) {
+                     return;
+                  }
+                  evt.preventDefault();
+                  evt.stopImmediatePropagation();
+                  this.act();
+               },
+
+               create() {
+                  this.onKey = this.onKey.bind(this);
+                  this.onTime = this.onTime.bind(this);
+
+                  NOVA.css.push(
+                     `#${this.ID} {
+                        position: absolute;
+                        left: 12px;
+                        top: 12px;
+                        z-index: 61;
+                        display: flex;
+                        align-items: center;
+                        gap: 12px;
+                        padding: 8px 8px 8px 14px;
+                        border-radius: 14px;
+                        overflow: hidden;
+                        background: rgba(15, 15, 15, .86);
+                        box-shadow: 0 4px 16px rgba(0, 0, 0, .35);
+                        color: #fff;
+                        font: 500 13px/1.25 "YouTube Sans", Roboto, Arial, sans-serif;
+                        opacity: 0;
+                        transform: translateY(-8px);
+                        transition: opacity .2s ease, transform .2s ease;
+                        pointer-events: none;
+                     }
+                     .ytp-big-mode #${this.ID} { font-size: 15px; }
+                     #${this.ID}.show {
+                        opacity: 1;
+                        transform: none;
+                        pointer-events: auto;
+                     }
+                     /* while the part plays: quieter after a moment, clear again under the pointer */
+                     #${this.ID}.show.watching:not(:hover) {
+                        animation: nova-sb-undo-dim .4s ease 6s forwards;
+                     }
+                     @keyframes nova-sb-undo-dim {
+                        to { opacity: .55; }
+                     }
+                     #${this.ID} .nova-sb-dot {
+                        width: 8px;
+                        height: 8px;
+                        flex: none;
+                        border-radius: 50%;
+                        background: var(--nova-sb-color);
+                        box-shadow: 0 0 0 3px color-mix(in srgb, var(--nova-sb-color) 30%, transparent);
+                     }
+                     #${this.ID} .nova-sb-text {
+                        display: flex;
+                        flex-direction: column;
+                        gap: 3px;
+                        white-space: nowrap;
+                     }
+                     #${this.ID} .nova-sb-hint {
+                        display: flex;
+                        align-items: center;
+                        gap: 5px;
+                        font-size: .85em;
+                        font-weight: 400;
+                        color: rgba(255, 255, 255, .7);
+                     }
+                     #${this.ID} kbd {
+                        display: inline-flex;
+                        align-items: center;
+                        gap: 3px;
+                        padding: 1px 6px;
+                        border: 1px solid rgba(255, 255, 255, .28);
+                        border-bottom-width: 2px;
+                        border-radius: 5px;
+                        background: rgba(255, 255, 255, .1);
+                        color: #fff;
+                        font: 600 .9em/1.3 Roboto, Arial, sans-serif;
+                     }
+                     #${this.ID} button {
+                        all: unset;
+                        align-self: stretch;
+                        display: flex;
+                        align-items: center;
+                        padding: 0 14px;
+                        border-radius: 9px;
+                        background: rgba(255, 255, 255, .14);
+                        font-weight: 600;
+                        cursor: pointer;
+                        transition: background .15s;
+                     }
+                     #${this.ID} button:hover,
+                     #${this.ID} button:focus-visible {
+                        background: rgba(255, 255, 255, .26);
+                     }
+                     /* a line along the bottom, in the color of the category:
+                        after a skip - the time to undo, while the part plays - what is left of it */
+                     #${this.ID}::after {
+                        content: '';
+                        position: absolute;
+                        left: 0;
+                        right: 0;
+                        bottom: 0;
+                        height: 2px;
+                        background: var(--nova-sb-color);
+                        transform-origin: left;
+                        transform: scaleX(0);
+                     }
+                     #${this.ID}.show:not(.watching)::after {
+                        animation: nova-sb-undo-time ${this.SECONDS}s linear forwards;
+                     }
+                     #${this.ID}.show.watching::after {
+                        transform: scaleX(var(--nova-sb-left, 1));
+                        transition: transform .3s linear;
+                     }
+                     /* the time stops while the pointer is over it */
+                     #${this.ID}:hover::after {
+                        animation-play-state: paused;
+                     }
+                     @keyframes nova-sb-undo-time {
+                        from { transform: scaleX(1); }
+                        to { transform: scaleX(0); }
+                     }`);
+
+                  const
+                     el = document.createElement('div'),
+                     dot = document.createElement('span'),
+                     text = document.createElement('span'),
+                     title = document.createElement('span'),
+                     hint = document.createElement('span'),
+                     key = document.createElement('kbd'),
+                     action = document.createElement('span'),
+                     btn = document.createElement('button');
+
+                  el.id = this.ID;
+                  el.setAttribute('role', 'status');
+                  dot.className = 'nova-sb-dot';
+                  text.className = 'nova-sb-text';
+                  hint.className = 'nova-sb-hint';
+                  key.textContent = 'Enter ↵';
+                  hint.append('Press', key, action);
+                  text.append(title, hint);
+                  btn.type = 'button';
+                  // the player must not take the click (play/pause)
+                  btn.addEventListener('click', evt => {
+                     evt.stopPropagation();
+                     this.act();
+                  });
+                  el.addEventListener('click', evt => evt.stopPropagation());
+                  el.addEventListener('dblclick', evt => evt.stopPropagation());
+                  // the time to undo is over
+                  el.addEventListener('animationend', ({ animationName }) => {
+                     if (animationName === 'nova-sb-undo-time') this.hide();
+                  });
+                  el.append(dot, text, btn);
+
+                  Object.assign(this, { el, title, action, btn });
+               },
+            };
 
             function renderSeekbar() {
                document.getElementById(SEEKBAR_ID)?.remove();
@@ -175,7 +436,9 @@ window.nova_plugins.push({
                         this.currentTime = segmentEnd;
                         segmentsList.splice(segmentIdx, 1); // for optimization use segment once
 
-                        novaNotification();
+                        // the toast says it instead of the notification
+                        if (undoToast) undoToast.show([segmentStart, segmentEnd, category]);
+                        else novaNotification();
                         break;
                   }
                }
@@ -716,6 +979,14 @@ window.nova_plugins.push({
          type: 'checkbox',
          checked: true,
          title: 'Marks where the segments are, in the colors below',
+      },
+      sponsor_block_undo: {
+         _tagName: 'input',
+         label: 'Undo a skip with Enter',
+         type: 'checkbox',
+         checked: true,
+         title: 'For 5 seconds after a skip: Enter or the button in the player goes back to the skipped part',
+         'data-dependent': { 'sponsor_block_action': ['skip'] },
       },
       sponsor_block_notification: {
          _tagName: 'input',

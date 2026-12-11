@@ -38,6 +38,8 @@
 
       if (app.user_settings?.report_issues) reflectException();
 
+      Plugins.runEarly({ 'user_settings': app.user_settings, 'issues_url': app.issues_url });
+
       // on page init
       if (document.readyState == 'loading') {
          document.addEventListener('DOMContentLoaded', run, { once: true });

@@ -4,8 +4,8 @@
 
 window.nova_plugins.push({
    id: 'thumbs-hide',
-   title: 'Thumbnails filter',
-   desc: "Hides kinds of videos you do not want in lists: Shorts, live streams, mixes, premieres, watched",
+   title: 'Hide Shorts, streams and watched videos',
+   desc: "On the home page, in search, subscriptions and under a video: Shorts, live streams, premieres, mixes, watched or too short videos",
    // 'title:zh': '缩略图过滤',
    // 'title:ja': 'サムネイルのフィルタリング',
    // 'title:ko': '썸네일 필터링',
@@ -17,7 +17,7 @@ window.nova_plugins.push({
    // 'title:it': 'Filtraggio miniature',
    // 'title:tr': 'Küçük resim filtreleme',
    // 'title:de': 'Filtrowanie miniatur',
-   'title:pl': 'Ukryj kilka miniatur',
+   'title:pl': 'Ukryj Shorts, transmisje i obejrzane filmy',
    // 'title:ua': 'Фільтрування мініатюр',
    run_on_pages: 'home, results, feed, channel, watch, -mobile',
    section: 'thumbs',
@@ -87,7 +87,6 @@ window.nova_plugins.push({
 
             case 'results':
                thumbRemove.live();
-               thumbRemove.shorts();
                // thumbRemove.durationLimits();
                thumbRemove.mix();
                // thumbRemove.watched();
@@ -96,7 +95,6 @@ window.nova_plugins.push({
             case 'feed':
                thumbRemove.live();
                thumbRemove.streamed();
-               thumbRemove.shorts();
                thumbRemove.durationLimits();
                thumbRemove.premieres();
                thumbRemove.mix();
@@ -142,47 +140,40 @@ window.nova_plugins.push({
             display: none;
          }`);
 
+      // Shorts: by CSS. The browser hides them while it builds the page: nothing is searched on every scroll,
+      // and a hidden Short does not load its picture. "body:not(.nova-thumbs-unhide)" - the button that shows the hidden
       if (user_settings.thumbs_hide_shorts) {
-         const stylesList = [
-            // // https://www.reddit.com/r/uBlockOrigin/wiki/solutions/youtube/#wiki_shorts
-            // // '#content > ytd-rich-shelf-renderer', // results old
-            // 'ytd-reel-shelf-renderer',
-            // 'ytd-rich-grid-row + ytd-rich-section-renderer', // feed
-            // '[is-shorts]',
-         ];
-         // guide menu
-         if (CSS.supports('selector(:has(*))')) {
-            stylesList.push('ytd-guide-entry-renderer:has(path[d^="m7.61 15.719.392-.22v"])');
-            stylesList.push('ytd-mini-guide-entry-renderer:has(path[d^="m7.61 15.719.392-.22v"])');
-         }
+         const
+            visible = 'body:not(.nova-thumbs-unhide)',
+            notChannel = 'ytd-browse:not([page-subtype="channels"])',
+            hide = selectors => selectors.join(',\n') + ' { display: none !important; }';
 
-         NOVA.css.push(stylesList.join(',\n') + `{ display: none !important; }`);
-         // NOVA.css.push({
-         //    'display': 'none !important',
-         // }, stylesList.join(',\n'));
+         NOVA.css.push([
+            hide([
+               // home, subscriptions: the shelf of Shorts. A channel keeps its own Shorts (the row on its home tab, the tab "Shorts")
+               `${visible} ${notChannel} ytd-rich-shelf-renderer[is-shorts]`,
+               // a Short in the grid of subscriptions
+               `${visible} ${notChannel} ytd-rich-item-renderer[is-slim-media]`,
+               // the shelf under a video, in search results
+               `${visible} ytd-watch-flexy ytd-reel-shelf-renderer`,
+               `${visible} ytd-search ytd-reel-shelf-renderer`,
+            ]),
+            // a separate rule: a browser without ":has()" drops only it
+            hide([
+               // the section around the shelf: its empty place in the grid
+               `${visible} ${notChannel} ytd-rich-section-renderer:has(> #content > ytd-rich-shelf-renderer[is-shorts])`,
+               // search results: the grid of Shorts
+               `${visible} grid-shelf-view-model:has(ytm-shorts-lockup-view-model-v2, ytm-shorts-lockup-view-model)`,
+               // search results: a Short as a usual result
+               `${visible} ytd-video-renderer:has(a#thumbnail[href^="/shorts/"])`,
+               // the menu on the left
+               'ytd-guide-entry-renderer:has(> a[href^="/shorts"])',
+               'ytd-mini-guide-entry-renderer:has(> a[href^="/shorts"])',
+            ]),
+         ].join('\n'));
       }
 
       const thumbRemove = {
-         // alt - https://greasyfork.org/en/scripts/461568-hide-youtube-shorts/
-         shorts() {
-            if (!user_settings.thumbs_hide_shorts) return;
-            // exclude "short" tab in channel
-            if (NOVA.currentPage == 'channel' && NOVA.channelTab == 'shorts') return;
-
-            document.body.querySelectorAll('[is-shorts], a[href^="/shorts/"]')
-               // .forEach(el => el.closest(thumbsSelectors)?.remove());
-               .forEach(el => {
-                  if (thumb = el.closest(thumbsSelectors)) {
-                     thumb.classList.add(SELECTOR_THUMBS_HIDE_CLASS_NAME);
-                     // thumb.remove();
-                     // thumb.style.display = 'none';
-
-                     // console.debug('#short:', thumb);
-                     thumb.style.border = '2px solid orange'; // mark for test
-                  }
-               });
-         },
-
          durationLimits() {
             // alt - https://greasyfork.org/en/scripts/466576-hide-longs-on-youtube
             if (!+user_settings.thumbs_hide_min_duration) return;
@@ -450,7 +441,8 @@ window.nova_plugins.push({
          'label:pl': 'Ukryj YouTube Shorts',
          // 'label:ua': 'Приховати прев`ю',
          type: 'checkbox',
-         // title: '',
+         // on with the plugin: its name starts with it. Who had the plugin on before keeps it off (js/libs/settings-migration.js)
+         checked: true,
          // 'data-dependent': { 'thumbs-shorts-duration': '!true' },
       },
       thumbs_hide_min_duration: {

@@ -94,8 +94,8 @@ browser.runtime.onInstalled.addListener(details => {
             break;
 
          case 'update': {
-            const { settings: migrated, renamed } = SettingsMigration.apply(settings);
-            if (renamed.length) {
+            const { settings: migrated, renamed, keptOff } = SettingsMigration.apply(settings);
+            if (renamed.length || keptOff.length) {
                renamed.forEach(([oldKey, newKey]) => console.log('store key rename:', oldKey, '=>', newKey));
                await Storage.setParams(migrated, storageMethod);
             }

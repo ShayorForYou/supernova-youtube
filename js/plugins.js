@@ -8,6 +8,7 @@ const Plugins = {
       'player/embed-popup.js',
       'player/background-pause.js',
       'player/quality.js',
+      'player/codec.js',
       'player/volume.js',
       'player/speed.js',
       'player/osd.js',
@@ -47,9 +48,9 @@ const Plugins = {
       'player-control/live-duration.js',
       'player-control/download-video.js',
 
+      'thumbs/filter.js',
       'thumbs/block-title.js',
       'thumbs/block-channels.js',
-      'thumbs/filter.js',
       'thumbs/preview-clear.js',
       'thumbs/title-full.js',
       'thumbs/title-normalize.js',
@@ -121,6 +122,26 @@ const Plugins = {
       'header/logo.js',
       'header/subscriptions-home.js',
    ],
+
+   // Once per page load, as soon as the settings are known: before the page is loaded and before "run".
+   // For the enabled plugins that have to change the page before its own scripts use it ("_document_start"),
+   // on every page: the site changes pages without loading them
+   runEarly: ({ user_settings, issues_url }) => {
+      window.nova_plugins?.forEach(plugin => {
+         if (typeof plugin?._document_start != 'function'
+            || plugin.was_early_init
+            || !user_settings?.hasOwnProperty(plugin.id)
+         ) {
+            return;
+         }
+         plugin.was_early_init = true;
+         try {
+            plugin._document_start(user_settings);
+         } catch (err) {
+            console.error(`[ERROR PLUGIN] ${plugin.id}\n${err.stack}\n\nPlease report the bug: ${issues_url || ''}`);
+         }
+      });
+   },
 
    run: ({ user_settings, app_ver, issues_url }) => {
       // console.debug('plugins.run', ...arguments);
