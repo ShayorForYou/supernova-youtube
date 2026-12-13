@@ -1,5 +1,7 @@
 More than 90 small, optional tweaks for YouTube. You choose what to turn on: after the install only lighter video playback is on.
 
+<a href="https://raw.githubusercontent.com/ShayorForYou/supernova-youtube/main/docs/screenshots/1-player.jpg"><img src="https://raw.githubusercontent.com/ShayorForYou/supernova-youtube/main/docs/screenshots/1-player.jpg" alt="The player with SponsorBlock marks on the progress bar, a speed slider and extra buttons" width="100%"></a>
+
 This is a continuation of [Nova YouTube](https://github.com/raingart/Nova-YouTube-extension) by raingart, which is no longer available here. The plugins are raingart's work; this project repairs them for today's YouTube and keeps them maintained. The license is Apache-2.0, as in the original.
 
 ## What it can do
@@ -10,6 +12,13 @@ This is a continuation of [Nova YouTube](https://github.com/raingart/Nova-YouTub
 - Thumbnails: hide Shorts (home, search, subscriptions, the menu), live streams, mixes and watched videos, block by title or channel, more thumbnails in a row
 - Below the video: full publication date, dislike count, transcript, expanded description
 - Comments, sidebar, playlists and header: hide or collapse them, sort comments, playlist duration, compact header
+
+## What it looks like
+
+<a href="https://raw.githubusercontent.com/ShayorForYou/supernova-youtube/main/docs/screenshots/2-lighter-playback.jpg"><img src="https://raw.githubusercontent.com/ShayorForYou/supernova-youtube/main/docs/screenshots/2-lighter-playback.jpg" alt="Processor load: 189% of one core without Lighter playback, 59% with it" width="49%"></a>
+<a href="https://raw.githubusercontent.com/ShayorForYou/supernova-youtube/main/docs/screenshots/4-grid.jpg"><img src="https://raw.githubusercontent.com/ShayorForYou/supernova-youtube/main/docs/screenshots/4-grid.jpg" alt="A channel page with five videos in a row" width="49%"></a>
+<a href="https://raw.githubusercontent.com/ShayorForYou/supernova-youtube/main/docs/screenshots/5-dislikes.jpg"><img src="https://raw.githubusercontent.com/ShayorForYou/supernova-youtube/main/docs/screenshots/5-dislikes.jpg" alt="The dislike count next to the like button" width="49%"></a>
+<a href="https://raw.githubusercontent.com/ShayorForYou/supernova-youtube/main/docs/screenshots/6-settings.jpg"><img src="https://raw.githubusercontent.com/ShayorForYou/supernova-youtube/main/docs/screenshots/6-settings.jpg" alt="The settings page with all plugins in four columns" width="49%"></a>
 
 ## How to use
 
