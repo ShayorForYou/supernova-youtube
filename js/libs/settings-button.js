@@ -5,6 +5,7 @@
 /**
  * @param {string} href - address of the settings page (userscript)
  * @param {function} onClick - or what opens it (extension)
+ * @return {{setUpdate: function}} marks the button when there is a new version
  */
 // eslint-disable-next-line no-unused-vars -- used by other scripts
 function insertSettingsButton({ href, onClick } = {}) {
@@ -94,6 +95,29 @@ function insertSettingsButton({ href, onClick } = {}) {
          transform: rotate(90deg) scale(.92);
       }
 
+      /* a new version: a dot under the small star, with a ring in the color of the bar */
+      #${BTN_ID}[data-update]::before {
+         content: '';
+         position: absolute;
+         right: 7px;
+         bottom: 8px;
+         width: 8px;
+         height: 8px;
+         background-color: #065fd4;
+         border-radius: 50%;
+         box-shadow: 0 0 0 2px #fff;
+         animation: nova-update-dot .45s cubic-bezier(.3, 1.45, .5, 1) backwards;
+      }
+
+      html[dark] #${BTN_ID}[data-update]::before {
+         background-color: #3ea6ff;
+         box-shadow: 0 0 0 2px #0f0f0f;
+      }
+
+      @keyframes nova-update-dot {
+         from { transform: scale(0); }
+      }
+
       /* tooltip, as the buttons of YouTube have */
       #${BTN_ID}::after {
          content: attr(aria-label);
@@ -124,6 +148,9 @@ function insertSettingsButton({ href, onClick } = {}) {
       @media (prefers-reduced-motion: reduce) {
          #${BTN_ID} svg {
             transition: none;
+         }
+         #${BTN_ID}::before {
+            animation: none !important;
          }
       }`;
 
@@ -171,4 +198,12 @@ function insertSettingsButton({ href, onClick } = {}) {
    };
    if (document.body) start();
    else document.addEventListener('DOMContentLoaded', start, { once: true });
+
+   return {
+      /** @param {string|null} version */
+      setUpdate(version) {
+         btn.toggleAttribute('data-update', !!version);
+         btn.setAttribute('aria-label', version ? `${TITLE}: version ${version} is available` : TITLE);
+      },
+   };
 }

@@ -1,4 +1,4 @@
-/* global chrome, document, window, getComputedStyle -- used in functions that run in the browser */
+/* global chrome, document, window, getComputedStyle, UpdateCheck -- used in functions that run in the browser */
 // The built extension in Chromium. youtube.com is replaced by a fixture: no network is used.
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
@@ -261,6 +261,81 @@ test('the button in the top bar of YouTube opens the settings and can be hidden'
    assert.equal(await button.count(), 0);
    await browser.setSettings({ [ENABLED]: true });
    await page.close();
+});
+
+test('a new release on GitHub: a dot on YouTube, a chip in the settings, one request a day', async () => {
+   // GitHub is replaced in the service worker
+   const release = tag => browser.worker.evaluate(async tag => {
+      await UpdateCheck.check(); // the one of the pages opened before
+      globalThis.requests = [];
+      globalThis.fetch = async url => {
+         globalThis.requests.push(url);
+         if (!tag) throw new TypeError('Failed to fetch');
+         return new Response(JSON.stringify({ tag_name: tag }));
+      };
+      await chrome.storage.local.remove('update_check');
+   }, tag);
+   const requests = () => browser.worker.evaluate(() => globalThis.requests);
+   const stored = () => browser.worker.evaluate(async () => (await chrome.storage.local.get('update_check')).update_check);
+
+   assert.deepEqual(
+      await browser.worker.evaluate(() => [['2.0.10', '2.0.9'], ['3.0', '2.9.9'], ['2.0.1', '2.0.1'], ['2.0', '2.0.0'], ['1.9.9', '2.0.0']]
+         .map(([a, b]) => UpdateCheck.isNewer(a, b))),
+      [true, true, false, false, false]);
+
+   const youtube = await browser.context.newPage(), log = watchPage(youtube);
+   const button = youtube.locator('#nova_settings_button');
+
+   // no network: nothing is shown, the next try is not at once
+   await release(null);
+   await youtube.goto('https://www.youtube.com/');
+   await button.waitFor();
+   await browser.worker.evaluate(() => UpdateCheck.check());
+   assert.equal(await button.getAttribute('data-update'), null);
+   assert.ok((await stored()).nextCheckAt > Date.now());
+
+   await release('v99.0.1');
+   await youtube.reload();
+   await youtube.locator('#nova_settings_button[data-update]').waitFor();
+   assert.equal(await button.getAttribute('aria-label'), 'Supernova settings: version 99.0.1 is available');
+   assert.deepEqual(await requests(), ['https://api.github.com/repos/ShayorForYou/supernova-youtube/releases/latest']);
+
+   const page = await browser.context.newPage(), pageLog = watchPage(page);
+   await page.goto(browser.optionsUrl);
+   const chip = page.locator('#update_chip');
+   await chip.waitFor();
+   assert.equal((await chip.locator('a').textContent()).trim(), '99.0.1 is available');
+   assert.equal(await chip.locator('a').getAttribute('href'), 'https://github.com/ShayorForYou/supernova-youtube/releases/latest');
+   assert.equal((await requests()).length, 1, 'the saved answer is used');
+
+   // hidden for this version, on YouTube too, and shown for the next one
+   await chip.locator('button').click();
+   await chip.waitFor({ state: 'hidden' });
+   await youtube.locator('#nova_settings_button:not([data-update])').waitFor();
+   await browser.worker.evaluate(async () => {
+      const { update_check } = await chrome.storage.local.get('update_check');
+      await chrome.storage.local.set({ update_check: { ...update_check, version: '99.0.2' } });
+   });
+   await chip.waitFor();
+
+   // turned off by the setting
+   await browser.setSettings({ ...await browser.getSettings(), disable_update_check: true });
+   await chip.waitFor({ state: 'hidden' });
+   await release('v99.0.3');
+   await page.reload();
+   await page.waitForSelector('body:not(.preload)');
+   assert.equal(await page.locator('#disable_update_check').isChecked(), true);
+   assert.deepEqual(await requests(), []);
+
+   // the installed version is the last one
+   await release('v' + await browser.worker.evaluate(() => chrome.runtime.getManifest().version));
+   await browser.setSettings({ [ENABLED]: true });
+   await page.waitForFunction(async () => (await chrome.storage.local.get('update_check')).update_check?.version);
+   assert.equal(await chip.isVisible(), false);
+
+   assert.deepEqual([...log.errors, ...pageLog.errors], []);
+   await page.close();
+   await youtube.close();
 });
 
 test('settings over the limit of the synced storage are kept locally', async () => {

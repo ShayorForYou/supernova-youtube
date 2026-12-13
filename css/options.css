@@ -512,6 +512,88 @@ input[type=checkbox]:checked::after {
    font-size: 12px;
 }
 
+/* a new release: next to the name (js/optionsBilder-extension.js) */
+.brand:has(+ .update:not([hidden])) {
+   margin-right: -10px;
+}
+
+.update {
+   display: flex;
+   align-items: center;
+   height: 24px;
+   margin: 0 auto 4px 0;
+   background-color: color-mix(in srgb, var(--accent) 10%, transparent);
+   border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent);
+   border-radius: 12px;
+   color: var(--accent);
+   font-size: 12px;
+   font-weight: 500;
+   transition: background-color .15s, border-color .15s, box-shadow .2s;
+   animation: update-in .45s var(--spring) backwards;
+}
+
+.update:hover {
+   background-color: color-mix(in srgb, var(--accent) 16%, transparent);
+   border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+   box-shadow: 0 0 14px -4px var(--glow);
+}
+
+.update a {
+   display: flex;
+   align-items: center;
+   gap: 5px;
+   height: 100%;
+   padding-left: 8px;
+   border-radius: 12px;
+   text-decoration: none;
+   white-space: nowrap;
+}
+
+.update svg {
+   width: 13px;
+   height: 13px;
+   fill: currentColor;
+   transition: transform .3s var(--spring);
+}
+
+.update a:hover svg {
+   transform: rotate(90deg) scale(1.15);
+}
+
+.update button {
+   width: 22px;
+   height: 22px;
+   min-height: 0;
+   margin-left: 2px;
+   padding: 0;
+   background: none;
+   border: 0;
+   border-radius: 50%;
+   color: inherit;
+   font-size: 10px;
+   line-height: 1;
+   opacity: .6;
+   transition: opacity .12s;
+}
+
+.update button:is(:hover, :focus-visible) {
+   opacity: 1;
+}
+
+/* the popup: room for the tabs in the same line */
+@media (max-width: 640px) {
+   .brand:has(+ .update:not([hidden])) small {
+      display: none;
+   }
+}
+
+@keyframes update-in {
+   from {
+      opacity: 0;
+      transform: translateX(-6px) scale(.94);
+   }
+}
+
 /* tabs */
 .tabbed > input[name=tabs] {
    position: absolute;

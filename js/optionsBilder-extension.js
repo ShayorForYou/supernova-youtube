@@ -1,3 +1,4 @@
+/* global UpdateCheck -- js/libs/update-check.js */
 console.debug('init optionsBilder-extension.js');
 
 // The form is built from "window.nova_plugins".
@@ -37,6 +38,25 @@ window.addEventListener('load', () => {
       url.searchParams.set('template', 'bug_report.md');
       currentTarget.href = url.href;
    });
+
+   // a new release on GitHub (js/libs/update-check.js)
+   if (UpdateCheck.isManualInstall) {
+      const
+         chip = document.getElementById('update_chip'),
+         link = chip.querySelector('a'),
+         text = link.querySelector('span');
+      let version;
+
+      document.getElementById('update_check_row').hidden = false;
+      link.href = UpdateCheck.releaseUrl;
+      chip.querySelector('button').addEventListener('click', () => UpdateCheck.dismiss(version));
+
+      UpdateCheck.watch(newVersion => {
+         version = newVersion;
+         if (version) text.textContent = i18n('update_available').replace('{version}', version);
+         chip.hidden = !version;
+      });
+   }
 
    // export setting
    document.getElementById('settings_export')

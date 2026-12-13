@@ -58,7 +58,7 @@ Everything on one page, with search and a note on what each tweak does.
 ## Good to know
 
 - **You are in control.** After a new install only Lighter playback is on. Tweaks that are off are not loaded into YouTube at all.
-- **Private.** No tracking, no ads, no account. Tweaks that need another service, such as SponsorBlock or the dislike count, contact it only if you turn them on.
+- **Private.** No tracking, no ads, no account. Tweaks that need another service, such as SponsorBlock or the dislike count, contact it only if you turn them on. The version installed from the zip asks GitHub once a day if there is a new release. You can turn that off in **Other**.
 - **Free and open source.** Settings can be exported and imported.
 
 ## Install

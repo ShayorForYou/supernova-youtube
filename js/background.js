@@ -1,10 +1,10 @@
-/* global PAGE_SCRIPTS -- js/plugins-index.js */
+/* global PAGE_SCRIPTS, UpdateCheck -- js/plugins-index.js, js/libs/update-check.js */
 // Background script (Manifest V3). A service worker in Chromium. In Firefox, which has no service workers
 // for extensions, a background page that is unloaded when idle: there the manifest lists these scripts
 // (see "buildFirefoxManifest" in scripts/build.mjs)
 if (typeof importScripts == 'function') {
    importScripts(
-      '/js/libs/browser-support.js', '/js/libs/storage.js', '/js/libs/settings-migration.js', '/js/plugins-index.js',
+      '/js/libs/browser-support.js', '/js/libs/storage.js', '/js/libs/settings-migration.js', '/js/libs/update-check.js', '/js/plugins-index.js',
    );
 }
 
@@ -69,6 +69,11 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
                sendResponse(0);
             });
          return true; // the answer comes later
+
+      // a page is opened and the last check is old (js/libs/update-check.js)
+      case 'check-update':
+         UpdateCheck.check().then(() => sendResponse());
+         return true; // keeps this script running until then
    }
 });
 

@@ -101,6 +101,21 @@
    "opt_userscript_disable_setting_button_tooltip": {
       "message": "Na stronach Youtube"
    },
+   "update_available": {
+      "message": "Dostępna wersja {version}"
+   },
+   "update_available_tooltip": {
+      "message": "Zobacz, co nowego, i pobierz z GitHuba"
+   },
+   "update_dismiss": {
+      "message": "Ukryj do następnej wersji"
+   },
+   "opt_disable_update_check": {
+      "message": "Nie sprawdzaj aktualizacji"
+   },
+   "opt_disable_update_check_tooltip": {
+      "message": "Raz dziennie Supernova pyta GitHuba o nową wersję"
+   },
    "opt_exclude_iframe": {
       "message": "Wyłącz w ramce iframe"
    },

@@ -14,6 +14,7 @@
    <script src="/js/libs/localization.js"></script>
    <script src="/js/libs/storage.js"></script>
    <script src="/js/libs/settings-migration.js"></script>
+   <script src="/js/libs/update-check.js"></script>
    <script src="/js/libs/options.js"></script>
 
    <!-- scripts -->
@@ -33,6 +34,17 @@
             <img src="/icons/128.png" alt="">
             <span><b>Supernova</b><small>for YouTube</small></span>
          </a>
+
+         <!-- a new release. Shown by js/optionsBilder-extension.js -->
+         <div class="update" id="update_chip" role="status" hidden>
+            <a target="_blank" rel="noopener" tooltip="__MSG_update_available_tooltip__" flow="down">
+               <svg viewBox="2 1.500 20 20" aria-hidden="true">
+                  <path d="M10.500 5.500c.5 4.100 3.400 7 7.500 7.500-4.100.5-7 3.400-7.500 7.500-.5-4.100-3.400-7-7.500-7.500 4.100-.5 7-3.400 7.500-7.500zM18.500 2.500c.2 1.700 1.100 2.600 2.800 2.800-1.700.2-2.600 1.100-2.800 2.800-.2-1.700-1.100-2.600-2.800-2.800 1.700-.2 2.600-1.100 2.800-2.800z" />
+               </svg>
+               <span></span>
+            </a>
+            <button type="button" aria-label="__MSG_update_dismiss__" tooltip="__MSG_update_dismiss__" flow="down">✕</button>
+         </div>
 
          <input type="radio" name="tabs" id="tab-map" checked>
          <label for="tab-map">__MSG_tab_map__</label>
@@ -245,6 +257,13 @@
                      <label for="disable_setting_button"
                         tooltip="__MSG_opt_userscript_disable_setting_button_tooltip__">__MSG_opt_userscript_disable_setting_button__</label>
                      <input type="checkbox" name="disable_setting_button" id="disable_setting_button" />
+                  </div>
+
+                  <!-- only where the extension does not update by itself -->
+                  <div class="between" id="update_check_row" hidden>
+                     <label for="disable_update_check"
+                        tooltip="__MSG_opt_disable_update_check_tooltip__">__MSG_opt_disable_update_check__</label>
+                     <input type="checkbox" name="disable_update_check" id="disable_update_check" />
                   </div>
 
                   <div class="between">

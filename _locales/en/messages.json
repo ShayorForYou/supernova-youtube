@@ -101,6 +101,21 @@
    "opt_userscript_disable_setting_button_tooltip": {
       "message": "The button in the top bar of YouTube that opens these settings"
    },
+   "update_available": {
+      "message": "{version} is available"
+   },
+   "update_available_tooltip": {
+      "message": "See what is new and download it from GitHub"
+   },
+   "update_dismiss": {
+      "message": "Hide until the next version"
+   },
+   "opt_disable_update_check": {
+      "message": "Do not check for updates"
+   },
+   "opt_disable_update_check_tooltip": {
+      "message": "Once a day Supernova asks GitHub if there is a new release"
+   },
    "opt_exclude_iframe": {
       "message": "Disable embedded players support"
    },

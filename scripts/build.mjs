@@ -104,7 +104,7 @@ export async function buildManifest() {
 
 /** The scripts that js/background.js imports as a service worker. Firefox loads them from its manifest */
 const BACKGROUND_SCRIPTS = [
-   'js/libs/browser-support.js', 'js/libs/storage.js', 'js/libs/settings-migration.js', PAGE_SCRIPTS_INDEX, 'js/background.js',
+   'js/libs/browser-support.js', 'js/libs/storage.js', 'js/libs/settings-migration.js', 'js/libs/update-check.js', PAGE_SCRIPTS_INDEX, 'js/background.js',
 ];
 // "scripting" with "world: MAIN", which loads the plugins into the page, is in Firefox since 128.
 // "data_collection_permissions", which the store of Firefox requires, since 140 (142 on Android)

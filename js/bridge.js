@@ -1,4 +1,4 @@
-/* global insertSettingsButton -- js/libs/settings-button.js */
+/* global insertSettingsButton, UpdateCheck -- js/libs/ */
 // Content script in the ISOLATED world.
 // The plugins run in the page (MAIN world, see js/main.js) and have no access to the extension API.
 // This script gives them the user settings.
@@ -33,7 +33,7 @@
          && !/^\/(embed|live_chat)/.test(location.pathname)
          && !settings.disable_setting_button
       ) {
-         insertSettingsButton({
+         const button = insertSettingsButton({
             onClick() {
                try {
                   browser.runtime.sendMessage({ action: 'open-options' }).catch(() => { });
@@ -43,6 +43,8 @@
                }
             },
          });
+         // a new release: a dot on the button. The settings page has the link
+         UpdateCheck.watch(button.setUpdate);
       }
    }, storageMethod);
 })();
