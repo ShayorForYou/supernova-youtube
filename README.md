@@ -1,92 +1,111 @@
-<h1><img src="icons/48.png" width="32" height="32" alt="" align="top"> Supernova for YouTube</h1>
+<div align="center">
 
-More than 90 small, optional tweaks for YouTube: playback speed and volume on the mouse wheel, default quality, thumbnail and channel filters, comment tools, extra player buttons, a cleaner page. Everything is off until you turn it on.
+<img src="icons/128.png" width="72" height="72" alt="">
 
-Available for Chrome and other Chromium browsers, for Firefox on [addons.mozilla.org](https://addons.mozilla.org/firefox/addon/supernova-youtube/), and as a userscript for Tampermonkey.
+# Supernova for YouTube
 
-![The settings page](docs/settings.png)
+**Make YouTube lighter, cleaner and yours.**<br>
+90+ small tweaks. Turn on the ones you like, ignore the rest.
 
-## Highlights
+[**Firefox**](https://addons.mozilla.org/firefox/addon/supernova-youtube/) · [**Chrome, Edge, Brave**](#install) · [**Userscript**](#install)
 
-### Lighter on your processor and battery
+<img src="docs/screenshots/1-player.jpg" alt="The YouTube player with SponsorBlock marks on a purple progress bar, a speed slider and extra buttons" width="820">
 
-YouTube now sends most videos in AV1 or VP9. Many computers can only decode those on the processor, which works hard the whole time a video plays. Turn on **Player → Video codec** and Supernova picks the codec your video card decodes (usually H.264) and leaves AV1 and VP9 alone if your card already handles them.
+</div>
 
-Measured on a laptop with an Intel i5-6300U playing 1080p60 in Brave:
+## What you get
 
-| | Without | With **Video codec** (auto) |
-|---|---|---|
-| Processor load of the browser | 189% of one core | 59% |
-| Dropped frames | 701 | 7 |
+<table>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/screenshots/2-lighter-playback.jpg" alt="Processor load: 189% of one core without Lighter playback, 59% with it"><br>
+<b>Lighter playback</b><br>
+Less work for your processor on computers that struggle with YouTube's newer video formats.
+</td>
+<td width="50%" valign="top">
+<img src="docs/screenshots/4-grid.jpg" alt="A channel page with five videos in a row"><br>
+<b>A tidier page</b><br>
+Choose how many videos fit in a row. Hide Shorts, streams, mixes and videos you have watched.
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<img src="docs/screenshots/5-dislikes.jpg" alt="The dislike count next to the like button"><br>
+<b>Dislikes are back</b><br>
+An estimated count from Return YouTube Dislike, next to the like button.
+</td>
+<td width="50%" valign="top">
+<img src="docs/screenshots/6-settings.jpg" alt="The settings page with all plugins in four columns"><br>
+<b>Simple settings</b><br>
+Everything on one page, with search and a note on what each tweak does.
+</td>
+</tr>
+</table>
 
-H.264 goes up to 1080p. If you set **Video quality** above 1080p, auto keeps VP9 for those videos. Turn the plugin off whenever you want the original codecs back.
+**SponsorBlock you can undo.** Skips sponsors, intros and outros. Skipped something you wanted? Press <kbd>Enter</kbd>.
 
-More plugins that make YouTube lighter:
+<img src="docs/sponsorblock-undo.png" alt="Skipped Ad 0:14. Press Enter to undo" width="350">
 
-- **Player → Stop video preload**: a video does not load until you press play.
-- **Player → Pauses playing videos in other tabs**: only one video plays at a time.
-- **Thumbnails → Hide Shorts, streams and watched videos**: hidden items are dropped by the browser before they are drawn, so the page has less to draw and fewer pictures to load.
-- Only the plugins you turned on are loaded into a YouTube page. With none on, nothing is.
+**Also popular**
 
-### Hide Shorts
+- Default video quality, and a quality menu right in the player
+- Speed and volume on the mouse wheel
+- Resume videos where you stopped
+- Player that stays in view while you scroll
+- Block videos by title or channel
+- Screenshot, loop and picture-in-picture buttons
 
-**Thumbnails → Hide Shorts, streams and watched videos** removes Shorts from the home page, search results, subscriptions, under a video and the menu on the left. A channel keeps its own Shorts: its Shorts tab and the Shorts row on its home tab. The funnel button next to **Filters** in search shows the hidden videos for a moment.
+## Good to know
 
-### Undo a SponsorBlock skip
-
-When **SponsorBlock** skips a part, a small note in the corner of the player says what was skipped. Press **Enter** or **Undo** within 5 seconds to watch it after all. While it plays, **Enter** or **Skip** skips it again.
-
-<p>
-<img src="docs/sponsorblock-undo.png" alt="Skipped Ad 0:14. Press Enter to undo" width="360">
-<img src="docs/sponsorblock-skip-again.png" alt="Watching Ad 0:14. Press Enter to skip it" width="360">
-</p>
-
-## A continuation of Nova YouTube
-
-Supernova continues [Nova YouTube](https://github.com/raingart/Nova-YouTube-extension) by raingart, whose extension is built on Manifest V2, which current Chrome no longer runs. The plugins are the same; this project repairs and repackages them:
-
-- **Works in current Chrome and Firefox.** The extension is rewritten for Manifest V3 (Chrome 111 or newer, Firefox 140 or newer).
-- **Fixed for today's YouTube.** Thumbnail filters, title and channel blocking, the compact header and other plugins are updated for the current page markup.
-- **New settings page.** All plugins on one screen, in columns by part of the page, one line each, as in Nova. A note says what a plugin or option does when the pointer rests on its title; "Details" writes it under every title. Search, an "enabled" filter, light and dark themes, full keyboard and screen reader support.
-- **Light on the page.** Only the plugins you turned on are loaded into a YouTube page; with none on, nothing is.
-- **No third-party services.** No remote switch, no shared API keys, no external error form. Plugins that need the YouTube Data API use your own key.
+- **You are in control.** After a new install only Lighter playback is on. Tweaks that are off are not loaded into YouTube at all.
+- **Private.** No tracking, no ads, no account. Tweaks that need another service, such as SponsorBlock or the dislike count, contact it only if you turn them on.
+- **Free and open source.** Settings can be exported and imported.
 
 ## Install
 
-Pick one. Do not enable both at once.
+| | |
+|---|---|
+| **Firefox** 140+ | [Add it from addons.mozilla.org](https://addons.mozilla.org/firefox/addon/supernova-youtube/) |
+| **Chrome, Edge, Brave** 111+ | [Download the zip](https://github.com/ShayorForYou/supernova-youtube/releases/latest) and follow the steps below |
+| **Tampermonkey** | [Install the userscript](https://github.com/ShayorForYou/supernova-youtube/releases/latest/download/supernova.user.js) |
 
-### Chrome extension
+Then click the spark button at the top of YouTube, turn on what you like, press **Save** and reload the page. Use only one version at a time.
+
+<details>
+<summary><b>Chrome, Edge, Brave: step by step</b></summary>
 
 1. Download `supernova-youtube.zip` from the [latest release](https://github.com/ShayorForYou/supernova-youtube/releases/latest) and unpack it to a folder you will keep.
 2. Open `chrome://extensions` and turn on **Developer mode**.
-3. Click **Load unpacked** and choose the unpacked folder.
-4. The settings page opens. Enable the plugins you want and press **Save**. Reload the YouTube tabs that are already open.
+3. Click **Load unpacked** and choose the folder.
 
-To update, replace the contents of the folder with the new release and press the reload button of the extension on `chrome://extensions`. Settings are kept.
+To update, replace the contents of the folder with the new release and press the reload button of the extension on `chrome://extensions`. Your settings are kept.
 
-Later the settings open from the spark button in the top bar of YouTube, next to your account buttons, or from the icon of the extension in the browser toolbar. The button can be hidden in **Other → Hide the Supernova button**.
+</details>
 
-The extension asks to read and change data on youtube.com: it loads the plugins you enabled into YouTube pages, and nothing else.
-
-Works the same way in Edge, Brave, Vivaldi and other Chromium browsers.
-
-### Firefox extension
-
-Install **[Supernova YouTube from addons.mozilla.org](https://addons.mozilla.org/firefox/addon/supernova-youtube/)** (Firefox 140 or newer). The settings page opens after install: enable the plugins you want, press **Save** and reload YouTube.
-
-Firefox updates it by itself. To update right away, open `about:addons`, click the gear button and choose **Check for Updates**. Settings are kept.
-
-### Userscript (Tampermonkey)
+<details>
+<summary><b>Tampermonkey: step by step</b></summary>
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/).
-2. In Chrome, open `chrome://extensions`, open the details of Tampermonkey and turn on **Allow User Scripts** (in older versions of Chrome: **Developer mode**). Without it Chrome does not run userscripts.
-3. Open [supernova.user.js](https://github.com/ShayorForYou/supernova-youtube/releases/latest/download/supernova.user.js). Tampermonkey offers to install it.
-4. Open YouTube and click the spark button in its top bar, or click the Tampermonkey icon and choose **Supernova for YouTube → Settings**. Enable the plugins you want and press **Save**. Reload YouTube.
+2. In Chrome, open `chrome://extensions`, open the details of Tampermonkey and turn on **Allow User Scripts** (in older versions: **Developer mode**).
+3. Open [supernova.user.js](https://github.com/ShayorForYou/supernova-youtube/releases/latest/download/supernova.user.js) and confirm. It updates by itself.
 
-Tampermonkey updates the script from the latest release by itself. To move or back up your settings, open the settings page and use **Other → Import / Export**. The file is the same as the one of the extension.
+</details>
 
-In Firefox, the Firefox extension above is the simpler choice.
+<details>
+<summary><b>More about Lighter playback</b></summary>
 
-## License
+YouTube sends most videos in AV1 or VP9. Many computers can only play those on the processor. Lighter playback picks a format your video card can play, usually H.264, and changes nothing if your card already plays them all.
 
-[Apache-2.0](LICENSE). Supernova is maintained by [ShayorForYou](https://github.com/ShayorForYou). It is based on Nova YouTube by raingart: see [NOTICE](NOTICE).
+Measured with a 1080p60 video in Brave, on a laptop with an Intel i5-6300U: processor load went from 189% to 59% of one core, dropped frames from 701 to 7. Your result depends on your device.
+
+H.264 goes up to 1080p. The automatic mode keeps VP9 if you chose more than 1080p in **Video quality**, or if you do not use that plugin and your screen is sharper than 1080p. If 1440p or 4K is missing from the menu, turn Lighter playback off.
+
+If you had Supernova before version 2.0.1, turn it on yourself: **Player → Lighter playback (video codec)**.
+
+</details>
+
+## Credits
+
+Supernova continues [Nova YouTube](https://github.com/raingart/Nova-YouTube-extension) by raingart, repaired for today's YouTube and current browsers. Maintained by [ShayorForYou](https://github.com/ShayorForYou) under [Apache-2.0](LICENSE), see [NOTICE](NOTICE).
+
+Found a problem or have an idea? [Open an issue](https://github.com/ShayorForYou/supernova-youtube/issues).

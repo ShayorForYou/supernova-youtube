@@ -24,10 +24,11 @@ const familyOf = type => /av01/.test(type) ? 'av1' : /vp0?9/.test(type) ? 'vp9' 
  * @param {string[]} hardware - families the device decodes in hardware ("powerEfficient")
  * @param {*} cache - the stored answer of the last page
  */
-async function run({ settings = {}, supported = ['av1', 'vp9', 'h264'], hardware = [], cache } = {}) {
+async function run({ settings = {}, screen = { width: 1920, height: 1080 }, dpr = 1, supported = ['av1', 'vp9', 'h264'], hardware = [], cache } = {}) {
    const store = cache === undefined ? {} : { 'nova-video-codec-auto': JSON.stringify(cache) };
    const window = {
       nova_plugins: [],
+      screen, devicePixelRatio: dpr,
       Promise,
       MediaSource: { isTypeSupported: type => familyOf(type) == 'other' || supported.includes(familyOf(type)) },
       HTMLMediaElement: { prototype: { canPlayType(type) { return supported.includes(familyOf(type)) || familyOf(type) == 'other' ? 'probably' : ''; } } },
@@ -148,6 +149,22 @@ test('video-codec: auto keeps VP9 when "Video quality" is set above 1080p (H.264
       const r = await run({ settings, hardware: ['h264'] });
       assert.deepEqual(r.after, { av1: false, vp9: false, h264: true }, JSON.stringify(settings));
    }
+
+   // without the plugin "Video quality": by the screen
+   for (const [screen, dpr, vp9] of [
+      [{ width: 1920, height: 1080 }, 1, false],
+      [{ width: 1920, height: 1200 }, 1, false],
+      [{ width: 1080, height: 1920 }, 1, false], // turned
+      [{ width: 1536, height: 864 }, 1.25, false], // 1080p scaled by Windows
+      [{ width: 2560, height: 1440 }, 1, true],
+      [{ width: 1440, height: 900 }, 2, true], // retina
+   ]) {
+      const r = await run({ screen, dpr, hardware: ['h264'] });
+      assert.deepEqual(r.after, { av1: false, vp9, h264: true }, JSON.stringify([screen, dpr]));
+   }
+   // the quality chosen in the plugin wins over the screen
+   const chosen = await run({ screen: { width: 3840, height: 2160 }, hardware: ['h264'], settings: { 'video-quality': 'on', video_quality: 'hd1080' } });
+   assert.equal(chosen.after.vp9, false);
 
    // a manual choice is kept as it is
    const r = await run({ settings: { video_codec_avoid: 'av1-vp9', 'video-quality': 'on', video_quality: 'hd2160' } });

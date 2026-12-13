@@ -92,6 +92,7 @@ window.nova_plugins.push({
 
             btn.addEventListener('click', toggleLoop);
 
+            NOVA.css.playerButtons();
             container.after(btn);
 
             // update the next video

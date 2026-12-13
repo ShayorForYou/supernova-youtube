@@ -160,12 +160,27 @@ window.nova_plugins.push({
             // document.getElementById(BTN_SELECTOR_ID).style.cssText = '';
             NOVA.css.push(
                `${BTN_SELECTOR} {
+                  align-items: center;
+                  flex: none;
+                  gap: 6px;
+                  height: 40px;
+                  margin: 0 8px 0 0;
+                  padding: 0 16px;
                   border: 0;
+                  border-radius: 20px;
+                  background-color: var(--yt-spec-badge-chip-background, rgba(128, 128, 128, .2));
+                  color: var(--yt-spec-text-primary, inherit);
+                  font: 500 14px/1 Roboto, Arial, sans-serif;
+                  white-space: nowrap;
                   cursor: pointer;
-                  text-decoration: none;
-                  font-weight: bold;
-                  margin: 0 var(--ytd-subscribe-button-margin, 12px);
-              }`);
+               }
+               ${BTN_SELECTOR}:hover {
+                  background-color: var(--yt-spec-button-chip-background-hover, rgba(128, 128, 128, .35));
+               }
+               ${BTN_SELECTOR} svg {
+                  width: 24px;
+                  height: 24px;
+               }`);
             // NOVA.css.push(
             //    `${BTN_SELECTOR} {
             //       border-radius: 20px;
@@ -179,15 +194,11 @@ window.nova_plugins.push({
             // add fix compare [user_settings.details_buttons_label_hide]
             // container.insertAdjacentHTML('afterbegin', NOVA.createSafeHTML( // for ytd-menu-renderer
             container.insertAdjacentHTML(position, NOVA.createSafeHTML(
-               `<button id="${BTN_SELECTOR_ID}" style="display:flex" title="Show Transcript" class="style-scope yt-formatted-string bold yt-spec-button-shape-next--tonal yt-spec-button-shape-next--mono yt-spec-button-shape-next--size-m">
-                  <span class="yt-spec-button-shape-next__icon" style="height:100%">
-                     <svg viewBox="0 0 24 24" height="100%" width="100%">
-                        <g fill="currentColor">
-                           <path d="M20 12V13C20 17.4183 16.4183 21 12 21C7.58172 21 4 17.4183 4 13V12M12 17C9.79086 17 8 15.2091 8 13V7C8 4.79086 9.79086 3 12 3C14.2091 3 16 4.79086 16 7V13C16 15.2091 14.2091 17 12 17Z" stroke="#000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-                        </g>
-                     </svg>
-                  </span>
-                  <span class="yt-spec-button-shape-next__button-text-content" style="align-self:center;">Transcript</span>
+               `<button id="${BTN_SELECTOR_ID}" style="display:flex" title="Show Transcript">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                     <path d="M20 12V13C20 17.4183 16.4183 21 12 21C7.58172 21 4 17.4183 4 13V12M12 17C9.79086 17 8 15.2091 8 13V7C8 4.79086 9.79086 3 12 3C14.2091 3 16 4.79086 16 7V13C16 15.2091 14.2091 17 12 17Z"/>
+                  </svg>
+                  <span>Transcript</span>
                </button>`));
             return document.getElementById(BTN_SELECTOR_ID);
          })());

@@ -651,6 +651,28 @@ const NOVA = {
             }`);
       },
 
+      /**
+       * Centers the icon or the text of the buttons of the plugins in the row of the player controls.
+       * YouTube gives every svg there a padding (the icon became higher than the button)
+       * and a line height of the whole row (the text sat too low)
+      */
+      playerButtons() {
+         if (this.has_player_buttons) return; // several plugins call it
+         this.has_player_buttons = true;
+
+         this.push(
+            `.ytp-chrome-controls .ytp-button.nova-right-custom-button:not(.nova-player-menu-btn) {
+               display: flex;
+               align-items: center;
+               justify-content: center;
+               line-height: normal;
+            }
+            .ytp-chrome-controls .ytp-button.nova-right-custom-button:not(.nova-player-menu-btn) > svg {
+               box-sizing: border-box;
+               padding: 0 !important;
+            }`);
+      },
+
       push(css = required(), selector, is_important) {
          // console.debug('css\n', ...arguments);
          if (typeof css === 'object') {

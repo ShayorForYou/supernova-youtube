@@ -89,8 +89,11 @@ browser.runtime.onInstalled.addListener(details => {
    Storage.getParams(async settings => {
       switch (details.reason) {
          case 'install':
-            // settings are empty - no plugin is active
-            if (!Object.keys(settings).length) browser.runtime.openOptionsPage();
+            // settings are not empty if the browser has synced them from another device
+            if (!Object.keys(settings).length) {
+               await Storage.setParams({ ...SettingsMigration.firstInstall }, storageMethod);
+               browser.runtime.openOptionsPage();
+            }
             break;
 
          case 'update': {

@@ -13,10 +13,10 @@
 
 window.nova_plugins.push({
    id: 'video-codec',
-   title: 'Video codec',
+   title: 'Lighter playback (video codec)',
    run_on_pages: 'watch, embed',
    section: 'player',
-   desc: 'Lower processor and battery use: plays the codec your video card decodes instead of AV1/VP9 decoded by the processor',
+   desc: 'Videos use less processor and battery: YouTube sends them in a format your video card can play. The picture size and quality settings stay yours',
    _document_start: user_settings => {
 
       // alt1 - https://github.com/erkserkserks/h264ify
@@ -86,13 +86,17 @@ window.nova_plugins.push({
          return result;
       }
 
-      // YouTube has H.264 up to 1080p. A higher quality chosen in the plugin "video-quality" is kept: VP9 is not avoided
+      // YouTube has H.264 up to 1080p: without VP9 the higher qualities are gone from the menu of the player.
+      // VP9 is not avoided if they are useful: chosen in the plugin "video-quality",
+      // or, without that plugin, the screen is sharper than 1080p
       function keepQuality(families) {
          const
             ABOVE_1080 = ['highres', 'hd2880', 'hd2160', 'hd1440'],
+            screenLines = Math.min(win.screen?.width, win.screen?.height) * (win.devicePixelRatio || 1),
             wantsAbove1080 = user_settings.hasOwnProperty('video-quality')
-               && [user_settings.video_quality, user_settings.video_quality_for_fullscreen, user_settings.video_quality_for_music]
-                  .some(quality => ABOVE_1080.includes(quality));
+               ? [user_settings.video_quality, user_settings.video_quality_for_fullscreen, user_settings.video_quality_for_music]
+                  .some(quality => ABOVE_1080.includes(quality))
+               : screenLines > 1200; // 1920x1200 is still a 1080p screen
 
          return wantsAbove1080 ? families.filter(family => family != 'vp9') : families;
       }
@@ -179,12 +183,12 @@ window.nova_plugins.push({
    options: {
       video_codec_avoid: {
          _tagName: 'select',
-         label: 'Avoid',
-         title: 'Auto: the codecs that your video card does not decode. H.264 is up to 1080p: auto keeps VP9 if "Video quality" is set above 1080p',
+         label: 'Mode',
+         title: 'Automatic checks what your video card can play and changes nothing if it plays everything. Choose another mode only if videos still make the computer slow or hot. Without VP9 the quality is up to 1080p',
          options: [
-            { label: 'auto', value: 'auto', selected: true },
-            { label: 'AV1', value: 'av1' },
-            { label: 'AV1, VP9', value: 'av1-vp9' },
+            { label: 'automatic', value: 'auto', selected: true },
+            { label: 'no AV1', value: 'av1' },
+            { label: 'no AV1, VP9', value: 'av1-vp9' },
          ],
       },
    },

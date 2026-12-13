@@ -36,6 +36,7 @@ else {
       if (confirm('Active plugins undetected. Open the settings page now?')) openTab(configPage);
 
       // default plugins settings
+      Object.assign(user_settings, SettingsMigration.firstInstall);
       user_settings['report_issues'] = true;
       GM_setValue(configStoreName, user_settings);
    }

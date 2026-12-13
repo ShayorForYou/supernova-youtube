@@ -48,6 +48,15 @@ window.nova_plugins.push({
 
       if (vars.length) NOVA.css.push(`${grid} { ${vars.join(' ')} }`);
 
+      // YouTube removes the left margin of the first video of a row. It finds that video with its own count of columns,
+      // so with another count a video in the middle of a row was moved
+      if (perRow) {
+         NOVA.css.push(
+            `:is(${grid}) > #contents > ytd-rich-item-renderer[is-in-first-column] {
+               margin-left: calc(var(--ytd-rich-grid-item-margin, 16px) / 2) !important;
+            }`);
+      }
+
       if (user_settings.thumbs_grid_small_titles) {
          NOVA.css.push(
             `:is(${items}) :is(.ytLockupMetadataViewModelTitle, #video-title) {

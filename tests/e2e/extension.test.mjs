@@ -41,7 +41,27 @@ test('the scripts of the page are small in the build', async () => {
    assert.ok(existsSync(path.join(dist, PLUGINS_META)));
 });
 
+test('after the first install only "video-codec" is on', async () => {
+   const settings = await browser.worker.evaluate(async () => {
+      for (let i = 0; i < 100; i++) { // written after the start of the service worker
+         const name = chrome.runtime.getManifest().short_name;
+         const saved = (await chrome.storage.sync.get(name))[name];
+         if (saved) return saved;
+         await new Promise(resolve => setTimeout(resolve, 50));
+      }
+   });
+   assert.deepEqual(settings, { 'video-codec': true });
+   assert.deepEqual(await pageScriptsReady(browser.worker), ['plugins/player/codec.js']);
+
+   const page = await browser.context.newPage();
+   await page.goto(browser.optionsUrl);
+   await page.waitForSelector('body:not(.preload)');
+   assert.deepEqual(await page.$$eval('#plugins li.item > .opt > input:checked', inputs => inputs.map(el => el.name)), ['video-codec']);
+   await page.close();
+});
+
 test('nothing is loaded into the page while no plugin is enabled', async () => {
+   await browser.setSettings({});
    assert.deepEqual(await pageScriptsReady(browser.worker), []);
    assert.deepEqual(await browser.worker.evaluate(() => chrome.scripting.getRegisteredContentScripts()), []);
 

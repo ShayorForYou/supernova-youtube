@@ -90,6 +90,12 @@ const SettingsMigration = {
       return key;
    },
 
+   // The plugins that are on after the first install. Only what changes nothing on the page
+   // and is safe on every device. Who already has settings does not get them
+   firstInstall: {
+      'video-codec': true, // automatic: does nothing if the video card plays all codecs
+   },
+
    // A switch that became on by default. A plugin that was on before keeps it off:
    // an unchecked switch was not saved, and the settings page would show it on
    // 'plugin-id': ['option_key'],

@@ -53,12 +53,24 @@ window.nova_plugins.push({
 
          case 'always':
             // expandSection(); // init (legacy)
+            let expandTimer;
             document.addEventListener('yt-page-data-updated', expandSection); // update
+            document.addEventListener('click', ({ target, isTrusted }) => {
+               if (isTrusted && target.closest?.('#description #collapse')) clearInterval(expandTimer);
+            }, { capture: true });
 
             function expandSection() {
-               if (NOVA.currentPage == 'watch') {
+               if (NOVA.currentPage != 'watch') return;
+
+               // The event comes too early. The first video of the tab: the description is not on the page yet.
+               // The next ones: YouTube collapses it after the event. So it is expanded for some seconds,
+               // until the user collapses it
+               clearInterval(expandTimer);
+               const stopTime = Date.now() + 5000;
+               expandTimer = setInterval(() => {
+                  if (NOVA.currentPage != 'watch' || Date.now() > stopTime) return clearInterval(expandTimer);
                   document.body.querySelector(SELECTOR_BTN)?.click();
-               }
+               }, 100);
             }
             // NOVA.runOnPageLoad(() => (NOVA.currentPage == 'watch') && btn.click());
             // NOVA.runOnPageLoad(() => {

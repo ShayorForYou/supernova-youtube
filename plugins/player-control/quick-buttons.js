@@ -67,6 +67,7 @@ window.nova_plugins.push({
             //       --scale: 1
             //    }`);
             NOVA.css.menu(); // also the hint of the buttons
+            NOVA.css.playerButtons();
 
             if (user_settings.player_buttons_custom_autohide) {
                NOVA.css.push(
@@ -1096,7 +1097,16 @@ window.nova_plugins.push({
 
             if (user_settings.player_buttons_custom_items?.includes('clock')) {
                const clockEl = document.createElement('span');
-               clockEl.className = 'ytp-time-display';
+               clockEl.className = 'ytp-time-display nova-player-clock';
+               // YouTube gives the text the line height of the whole row: it sat too low
+               NOVA.css.push(
+                  `.ytp-right-controls > .nova-player-clock {
+                     display: flex;
+                     align-self: center;
+                     align-items: center;
+                     height: auto;
+                     line-height: normal;
+                  }`);
                // clockEl.classList.add('ytp-time-display', SELECTOR_BTN_CLASS_NAME);
                clockEl.title = 'Now time';
                // clockEl.setAttribute('tooltip', 'Now time');

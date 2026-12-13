@@ -8,17 +8,17 @@ Supernova for YouTube
 
 ## Summary
 
-90+ optional tweaks for YouTube: player, playback speed, quality, thumbnails, comments and more. Everything is off until you turn it on. A continuation of Nova YouTube by raingart.
+90+ optional tweaks for YouTube: player, playback speed, quality, thumbnails, comments and more. You choose what to turn on. A continuation of Nova YouTube by raingart.
 
 ## Description
 
-More than 90 small, optional tweaks for YouTube. Everything is off until you turn it on.
+More than 90 small, optional tweaks for YouTube. You choose what to turn on.
 
 This is a continuation of Nova YouTube by raingart. The plugins are raingart's work; this project repairs them for today's YouTube and keeps them maintained.
 
 What it can do:
 
-- Lighter playback: the Video codec plugin plays the codec your video card decodes instead of AV1/VP9 on the processor, which cut processor load from 189% to 59% of a core in our test
+- Lighter playback: videos come in a format your video card can play, instead of AV1/VP9 on the processor. On after the install. It cut processor load from 189% to 59% of a core in our test
 - Player: default quality, speed and volume on the mouse wheel, resume where you stopped, theater mode, pinned player while scrolling, SponsorBlock with undo on Enter
 - Player controls: extra buttons such as loop and screenshot, time remaining, custom subtitles, hotkeys, your own color of the progress bar
 - Thumbnails: hide Shorts (home, search, subscriptions, the menu), live streams, mixes and watched videos, block by title or channel, more thumbnails in a row
@@ -38,9 +38,20 @@ Photos, Music & Videos. Second choice: Appearance.
 - License: Apache License 2.0
 - Homepage: https://github.com/ShayorForYou/supernova-youtube
 - Support site: https://github.com/ShayorForYou/supernova-youtube/issues
-- Screenshot: docs/settings.png
+- Screenshots: see below
 - This add-on is experimental: no. Requires payment: no.
 - Privacy policy: not needed, the add-on declares that it collects no data. If the form asks for one, use the text below.
+
+## Screenshots
+
+Upload the files from docs/screenshots/ in this order, each with its caption.
+
+1. 1-player.jpg: SponsorBlock segments on the seekbar, your own progress bar colors, speed and quality in the player
+2. 2-lighter-playback.jpg: Lighter playback: less work for the processor. On after the install
+3. 3-quality-menu.jpg: Pick the video quality from a menu right in the player
+4. 4-grid.jpg: Choose how many videos fit in a row, from 2 to 10
+5. 5-dislikes.jpg: The dislike count is back, estimated by Return YouTube Dislike
+6. 6-settings.jpg: 90+ tweaks, you choose what is on. Only the ones you turn on are loaded into YouTube
 
 ## Privacy policy
 
@@ -48,7 +59,7 @@ Supernova for YouTube collects no data and has no server. Your settings are kept
 
 ## Notes to reviewer
 
-The add-on works on youtube.com without an account. On install it opens its settings page; every plugin is off until it is enabled there and saved.
+The add-on works on youtube.com without an account. On install it opens its settings page; only the plugin "Lighter playback (video codec)" is on, every other one is off until it is enabled there and saved. That plugin answers "not supported" to YouTube for the codecs the device does not decode in hardware; it sends no requests and reads no data.
 
 Source code: the uploaded archive is the repository at the tag of this version (https://github.com/ShayorForYou/supernova-youtube).
 
