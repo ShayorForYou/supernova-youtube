@@ -167,8 +167,8 @@ window.nova_plugins.push({
                // search results: a Short as a usual result
                `${visible} ytd-video-renderer:has(a#thumbnail[href^="/shorts/"])`,
                // the menu on the left
-               'ytd-guide-entry-renderer:has(> a[href^="/shorts"])',
-               'ytd-mini-guide-entry-renderer:has(> a[href^="/shorts"])',
+               'ytd-guide-entry-renderer:has(> a:is([href^="/shorts"], [title="Shorts"]))', // the link may have no address
+               'ytd-mini-guide-entry-renderer:has(> a:is([href^="/shorts"], [title="Shorts"]))',
             ]),
          ].join('\n'));
       }
