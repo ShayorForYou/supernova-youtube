@@ -591,7 +591,24 @@ window.nova_plugins.push({
 
          // insert "⚡" icon
          NOVA.css.push(
-            `#thumbnail #overlays [${ATTR_MARK}]:not(:empty):before { content: '⚡'; }`);
+            `#thumbnail #overlays [${ATTR_MARK}]:not(:empty):before,
+            ytm-thumbnail-overlay-time-status-renderer [${ATTR_MARK}]:not(:empty):before { content: '⚡'; }`);
+
+         // the mobile site adds thumbnails without the events below
+         if (NOVA.isMobile) {
+            return NOVA.watchElements({
+               selectors: 'ytm-thumbnail-overlay-time-status-renderer .ytBadgeShapeText',
+               attr_mark: ATTR_MARK,
+               callback: overlay => {
+                  const
+                     channel = overlay.closest('ytm-media-item, ytm-compact-video-renderer')?.querySelector('a[href^="/@"]')?.getAttribute('href')
+                        || (NOVA.currentPage == 'channel' && location.pathname),
+                     rate = channels_speed?.[channel && channel.split('/')[1].toLowerCase()] || user_settings.rate_default,
+                     time = overlay.textContent.trim();
+                  if (time.includes(':')) overlay.textContent = NOVA.formatTime.HMS.digit(NOVA.formatTime.hmsToSec(time) / rate);
+               },
+            });
+         }
 
          // Solution 1 (HTML5). page update event
          NOVA.onPageScroll(reCalc);

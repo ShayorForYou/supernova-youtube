@@ -35,6 +35,7 @@ window.nova_plugins.push({
       let selectorsList = [
          'ytd-watch-metadata > ytd-metadata-row-container-renderer', // meta
          // https://www.youtube.com/watch?v=uCVXqoVi6RE
+         'ytm-merch-shelf-renderer, ytm-video-description-infocards-section-renderer', // mobile
          'ytd-merch-shelf-renderer, #infocards-section', // merch
       ];
 
@@ -42,14 +43,17 @@ window.nova_plugins.push({
       if (user_settings.description_card_list) {
          // https://www.youtube.com/watch?v=A3dRmge9XFI - key_moments
          // https://www.youtube.com/watch?v=KNtJGQkC-WI - music
-         selectorsList.push('#structured-description ytd-horizontal-card-list-renderer');
+         selectorsList.push('#structured-description ytd-horizontal-card-list-renderer',
+            'ytm-structured-description-content-renderer ytm-horizontal-card-list-renderer');
       }
       if (user_settings.description_shorts_remixing) {
          // https://www.youtube.com/watch?v=KNtJGQkC-WI
-         selectorsList.push('#structured-description ytd-reel-shelf-renderer');
+         selectorsList.push('#structured-description ytd-reel-shelf-renderer',
+            'ytm-structured-description-content-renderer ytm-reel-shelf-renderer');
       }
       if (user_settings.description_transcript) {
-         selectorsList.push('#structured-description ytd-video-description-transcript-section-renderer');
+         selectorsList.push('#structured-description ytd-video-description-transcript-section-renderer',
+            'ytm-video-description-transcript-section-renderer');
       }
 
       if (selectorsList.length) {

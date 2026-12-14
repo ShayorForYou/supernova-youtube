@@ -26,6 +26,8 @@ window.nova_plugins.push({
          win = (typeof unsafeWindow == 'object' && unsafeWindow) || window,
          MODE = user_settings.video_codec_avoid || 'auto',
          CACHE_NAME = 'nova-video-codec-auto',
+         FAILED_NAME = 'nova-video-codec-failed',
+         FAILED_DAYS = 7,
          // a family of codecs by the name in the "codecs" parameter: "av01.0.08M.08", "vp09.00.40.08", "vp9", "avc1.4d401f"
          FAMILY = {
             av1: codec => codec.startsWith('av01'),
@@ -41,7 +43,7 @@ window.nova_plugins.push({
          isTypeSupported = MediaSourceAPI?.isTypeSupported?.bind(MediaSourceAPI),
          decodingInfo = win.navigator.mediaCapabilities?.decodingInfo?.bind(win.navigator.mediaCapabilities);
 
-      if (!isTypeSupported) return;
+      if (!isTypeSupported || isFailedBefore()) return;
 
       // the browser can play without the avoided codecs: never leave the player without a video format
       const canPlay = family => isTypeSupported(PROBE[family]);
@@ -73,6 +75,7 @@ window.nova_plugins.push({
       }
 
       hook();
+      restoreOnFailure();
 
       function keepPlayable(families) {
          if (!Array.isArray(families)) return [];
@@ -131,6 +134,33 @@ window.nova_plugins.push({
          try {
             localStorage.setItem(CACHE_NAME, JSON.stringify(families));
          } catch { }
+      }
+
+      // The device says that it decodes a codec, and then it fails (seen on Android: VP9 is broken, AV1 plays).
+      // A video that plays with more processor time is better than no video: all the codecs are allowed again
+      function restoreOnFailure() {
+         win.document.addEventListener('error', ({ target }) => {
+            if (!avoid.length || target?.localName != 'video' || target.error?.code != 3) return; // MEDIA_ERR_DECODE
+            console.warn('video-codec: the video cannot be decoded, all codecs are allowed again:', target.error.message);
+            avoid = [];
+            const time = target.currentTime;
+            try {
+               localStorage.setItem(FAILED_NAME, Date.now());
+            } catch { }
+            // the player asks for the codecs again only when it loads a video
+            const player = target.closest('#movie_player');
+            const videoId = player?.getVideoData?.().video_id;
+            if (videoId) setTimeout(() => player.loadVideoById(videoId, time));
+         }, true);
+      }
+
+      // not forever: it could be a single failure, or the device got an update
+      function isFailedBefore() {
+         try {
+            return Date.now() - localStorage.getItem(FAILED_NAME) < FAILED_DAYS * 24 * 60 * 60 * 1000;
+         } catch {
+            return false;
+         }
       }
 
       function isAvoided(type) {

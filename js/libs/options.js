@@ -23,8 +23,10 @@ const FormManager = {
                   break;
 
                case 'select':
-                  if (Array.isArray(val)) {
-                     val.forEach(value => setSelectOption(el, value)); // select multiple
+                  if (el.multiple) {
+                     // also clears the rows that are chosen by default and were turned off
+                     const values = [].concat(val).map(String);
+                     for (const option of el.options) option.selected = values.includes(option.value);
                   }
                   else {
                      setSelectOption(el, val);

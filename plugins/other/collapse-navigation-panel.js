@@ -15,7 +15,7 @@ window.nova_plugins.push({
    // 'title:de': 'Navigationsbereich einklappen',
    'title:pl': 'Zwiń panel nawigacyjny',
    // 'title:ua': 'Згорнути панель навігації',
-   run_on_pages: '*, -watch, -embed, -live_chat',
+   run_on_pages: '*, -watch, -embed, -mobile, -live_chat',
    section: 'other',
    // desc: '',
    _runtime: user_settings => {

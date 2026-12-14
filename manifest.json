@@ -42,6 +42,7 @@
             "js/libs/browser-support.js",
             "js/libs/storage.js",
             "js/libs/settings-button.js",
+            "js/libs/settings-panel.js",
             "js/libs/update-check.js",
             "js/bridge.js"
          ]
@@ -54,6 +55,16 @@
    "action": {
       "default_popup": "/html/options.html"
    },
+   "web_accessible_resources": [
+      {
+         "resources": [
+            "html/options.html"
+         ],
+         "matches": [
+            "https://m.youtube.com/*"
+         ]
+      }
+   ],
    "host_permissions": [
       "https://www.youtube.com/*",
       "https://m.youtube.com/*",

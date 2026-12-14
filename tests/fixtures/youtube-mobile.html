@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+   <meta charset="utf-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1">
+   <title>Fixture - mobile YouTube</title>
+</head>
+<body>
+   <!-- A minimal stand-in for m.youtube.com: its own navigation events, the controls over the player,
+      and an empty video that is replaced when the playback starts. No network is used. -->
+   <ytm-app>
+      <ytm-mobile-topbar-renderer>
+         <header>
+            <div class="mobile-topbar-header-content">
+               <button class="topbar-button-search-button">Search</button>
+            </div>
+         </header>
+      </ytm-mobile-topbar-renderer>
+      <div id="player-container-id" style="position: relative; height: 220px">
+         <div id="player"><div id="movie_player"><video></video></div></div>
+         <div id="player-control-container" style="position: absolute; inset: 0">
+            <div class="ytPlayerProgressBarProgressBar" style="position: absolute; bottom: 0; width: 100%"></div>
+         </div>
+      </div>
+   </ytm-app>
+   <script>
+      const player = document.getElementById('movie_player');
+      Object.assign(player, {
+         getVideoData: () => ({ video_id: 'test', title: 'Test', author: 'Test', isLive: false }),
+         getPlayerState: () => 1,
+      });
+
+      // a tap on a video in the list: the page is not loaded again
+      function openVideo(id) {
+         window.dispatchEvent(new CustomEvent('state-navigatestart'));
+         history.pushState({}, '', '/watch?v=' + id);
+         window.dispatchEvent(new CustomEvent('state-change'));
+         window.dispatchEvent(new CustomEvent('state-navigateend'));
+      }
+
+      // "readyState" 1: the device failed to decode the video, the player puts another one in its place
+      function startPlayback(readyState = 4) {
+         const video = document.createElement('video');
+         let time = 0;
+         Object.defineProperties(video, {
+            duration: { value: 100 },
+            readyState: { value: readyState },
+            currentTime: { get: () => time, set: value => time = value },
+         });
+         player.querySelector('video').replaceWith(video);
+         video.setAttribute('src', 'data:,');
+         if (readyState >= 2) video.dispatchEvent(new Event('loadeddata'));
+      }
+
+      function playTo(time) {
+         const video = player.querySelector('video');
+         video.currentTime = time;
+         video.dispatchEvent(new Event('timeupdate'));
+         return video.currentTime;
+      }
+   </script>
+</body>
+</html>

@@ -26,7 +26,7 @@ window.nova_plugins.push({
    // 'title:de': '',
    // 'title:pl': '',
    // 'title:ua': 'Примусова зміна розміру програвача 16:9',
-   run_on_pages: 'watch',
+   run_on_pages: 'watch, -mobile',
    section: 'player',
    desc: 'only for 4:3 video',
    // 'desc:zh': '',

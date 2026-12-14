@@ -31,6 +31,8 @@ window.nova_plugins.push({
             // 'ytm-media-item a > [class$="media-item-headline"]', // mobile /subscriptions
             // 'ytm-rich-item-renderer a > [class$="media-item-headline"]', // mobile /channel
             'a > [class*="media-item-headline"]', // mobile
+            '.YtmCompactMediaItemHeadline', // mobile /channel, /results
+            '.YtmCompactMediaItemHeadline > span',
             // for title in watch page
             // 'h2.slim-video-information-title', // mobile
             // 'ytd-watch-metadata #title h1' // watch

@@ -111,6 +111,11 @@
                      <input type="checkbox" id="show_details" />
                      <span>Details</span>
                   </label>
+                  <!-- phones only: the plugins that do not work on the mobile site -->
+                  <label class="chip" for="show_desktop" id="show_desktop_chip" hidden>
+                     <input type="checkbox" id="show_desktop" />
+                     <span>Desktop</span>
+                  </label>
                   <span class="status"><b id="enabled_total">0</b> on</span>
                   <span id="save_status" class="status" role="status" aria-live="polite"></span>
                   <button type="button" id="reload_tabs" hidden>Reload YouTube tabs</button>
@@ -225,8 +230,13 @@
                         placeholder="AIzaSy...">
                      <button type="submit" tooltip="" flow="left">__MSG_opt_btn_save_settings__</button>
                   </div>
-                  <a href="https://developers.google.com/youtube/v3/getting-started#before-you-start"
+                  <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com"
                      target="_blank" rel="noopener">__MSG_opt_api_key_generate__</a>
+                  <ol class="note">
+                     <li>Sign in, create a project if asked, and click Enable</li>
+                     <li>Click Create credentials and choose Public data</li>
+                     <li>Copy the key, paste it above and save</li>
+                  </ol>
                </section>
 
                <section class="card">

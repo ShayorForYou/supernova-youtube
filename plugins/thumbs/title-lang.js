@@ -47,15 +47,18 @@ window.nova_plugins.push({
             'ytm-compact-video-renderer', // mobile /results page (ytm-rich-item-renderer)
             'ytm-item-section-renderer' // mobile /subscriptions page
          ]
-            .map(i => `${i}:has(a[${SELECTOR_THUMBS_PATCHED_ATTR}][href*="%id%"]) :is(#video-title, a.ytLockupMetadataViewModelTitle > span)`)
+            .map(i => `${i}:has(a[${SELECTOR_THUMBS_PATCHED_ATTR}][href*="%id%"]) :is(#video-title, a.ytLockupMetadataViewModelTitle > span, .media-item-headline > span, .YtmCompactMediaItemHeadline > span)`)
             .join(',');
 
       // if (user_settings.thumbs_title_lang_hover) {
       NOVA.css.push(
          `#video-title[${SELECTOR_THUMBS_PATCHED_ATTR}],
-         a.ytLockupMetadataViewModelTitle > span[${SELECTOR_THUMBS_PATCHED_ATTR}] {
+         a.ytLockupMetadataViewModelTitle > span[${SELECTOR_THUMBS_PATCHED_ATTR}],
+         :is(.media-item-headline, .YtmCompactMediaItemHeadline) > span[${SELECTOR_THUMBS_PATCHED_ATTR}] {
             color: #86d2ed
          }
+         /* mobile: there is no hover to see the translated title */
+         :is(.media-item-headline, .YtmCompactMediaItemHeadline) > span[${SELECTOR_THUMBS_PATCHED_ATTR}] + span,
          *:hover > #video-title[${SELECTOR_THUMBS_PATCHED_ATTR}],
          *:not(:hover) > #video-title[${SELECTOR_THUMBS_PATCHED_ATTR}] + #video-title,
          a.ytLockupMetadataViewModelTitle:hover > span[${SELECTOR_THUMBS_PATCHED_ATTR}],
@@ -118,7 +121,11 @@ window.nova_plugins.push({
 
       NOVA.watchElements({
          // selectors: '#video-title',
-         selectors: 'a#thumbnail[href].ytd-thumbnail, a.ytLockupViewModelContentImage[href]',
+         selectors: [
+            'a#thumbnail[href].ytd-thumbnail',
+            'a.ytLockupViewModelContentImage[href]',
+            'a.media-item-thumbnail-container[href], a.YtmCompactMediaItemImage[href]'.split(', '), // mobile
+         ].flat(),
          attr_mark: SELECTOR_THUMBS_PATCHED_ATTR,
          callback: thumbnail => {
             if (id = NOVA.queryURL.get('v', thumbnail.href)) {

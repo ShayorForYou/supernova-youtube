@@ -4,17 +4,18 @@
    const
       EVENT_REQUEST = 'nova-settings-request',
       EVENT_RESPONSE = 'nova-settings-response',
-      isFrame = window.self !== window.top,
-      isMobile = location.host == 'm.youtube.com';
+      isFrame = window.self !== window.top;
 
    // Disabled the script if iframe in not "embed"
    if (isFrame && !location.pathname.startsWith('/embed') && !location.pathname.startsWith('/live_chat')) {
       return console.debug('iframe skiped:', location.pathname);
    }
 
-   let app, prevURL = document.URL;
+   // without the hash: on the mobile site it opens a panel ("#searching"), not another page
+   const pageURL = () => document.URL.split('#')[0];
+   let app, prevURL = pageURL();
 
-   const isURLChanged = () => (prevURL == document.URL) ? false : prevURL = document.URL;
+   const isURLChanged = () => (prevURL == pageURL()) ? false : prevURL = pageURL();
 
    document.addEventListener(EVENT_RESPONSE, evt => {
       if (app) return; // once
@@ -47,24 +48,18 @@
       else run();
 
       // on page updated url
-      // Solution 1 (HTML). Skip first page transition
-      if (isMobile) {
-         window.addEventListener('transitionend', ({ target }) => target.id == 'progress' && isURLChanged() && run());
-      }
-      // Solution 2 (API)
-      else {
-         document.addEventListener('yt-navigate-start', () => isURLChanged() && run());
+      document.addEventListener('yt-navigate-start', () => isURLChanged() && run());
+      Plugins.followMobileNavigation();
 
-         // miniplayer fix (issue #145 of the original project)
-         document.addEventListener('yt-action', evt => {
-            if (location.pathname == '/watch'
-               && (evt.detail?.actionName == 'yt-cache-miniplayer-page-action')
-               && isURLChanged()
-            ) {
-               run();
-            }
-         });
-      }
+      // miniplayer fix (issue #145 of the original project)
+      document.addEventListener('yt-action', evt => {
+         if (location.pathname == '/watch'
+            && (evt.detail?.actionName == 'yt-cache-miniplayer-page-action')
+            && isURLChanged()
+         ) {
+            run();
+         }
+      });
 
       window.addEventListener('popstate', () => isURLChanged() && run());
    }

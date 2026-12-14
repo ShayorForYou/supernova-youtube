@@ -24,6 +24,12 @@ const Opt = {
    // lang_code = 'pl',
    // lang_code = 'ua',
 
+   // the mobile site runs a part of the plugins. The others have "-mobile" in "run_on_pages"
+   // in the panel over the mobile site (js/libs/settings-panel.js)
+   inPanel: window.parent !== window,
+
+   isPhone: /Android|iPhone|iPad/.test(navigator.userAgent),
+
    UI: {
       pluginsContainer: '#plugins',
 
@@ -111,6 +117,13 @@ const Opt = {
                      badge.textContent = 'API key';
                      badge.setAttribute('tooltip', i18n('opt_api_key_warn'));
                      badge.setAttribute('flow', 'up');
+                     info.append(badge);
+                  }
+
+                  if (this.isPhone && plugin.run_on_pages.includes('-mobile')) {
+                     li.dataset.desktop = '';
+                     const badge = document.createElement('i');
+                     badge.textContent = 'Desktop';
                      info.append(badge);
                   }
 
@@ -324,7 +337,7 @@ const Opt = {
          // const url = location.pathname;
          // url.searchParams.set('tab', tabId);
          // document.location = url.href;
-         document.location = location.pathname + '?tabs=' + tabId;
+         location.replace(location.pathname + '?tabs=' + tabId); // no step in the history: "Back" closes the panel
       }
       else {
          document.getElementById(tabId).checked = true;
@@ -338,6 +351,7 @@ const Opt = {
          searchInput = form.querySelector('input[type=search]'),
          enabledOnly = document.getElementById('filter_enabled'),
          showDetails = document.getElementById('show_details'),
+         showDesktop = document.getElementById('show_desktop'),
          emptyState = container.querySelector('.empty-state'),
          saveStatus = document.getElementById('save_status'),
          enabledTotal = document.getElementById('enabled_total'),
@@ -356,6 +370,7 @@ const Opt = {
                   title: label.textContent,
                   text: item.textContent.toLowerCase(), // to search in
                   input: item.querySelector(':scope > .opt > input'),
+                  isDesktop: 'desktop' in item.dataset, // on a phone only
                };
             }),
          }));
@@ -374,7 +389,9 @@ const Opt = {
             let visible = 0;
             group.items.forEach(item => {
                const isFound = (!keyword || item.text.includes(keyword))
-                  && (!enabledOnly.checked || item.input.checked);
+                  && (!enabledOnly.checked || item.input.checked)
+                  // one that is on is always shown: it can be turned off
+                  && (!item.isDesktop || showDesktop.checked || item.input.checked);
 
                item.el.hidden = !isFound;
                if (isFound) visible++;
@@ -406,9 +423,10 @@ const Opt = {
          let total = 0;
          groups.forEach(group => {
             const enabled = group.items.filter(item => item.input.checked).length;
+            const all = group.items.filter(item => !item.isDesktop || showDesktop.checked || item.input.checked).length;
 
             total += enabled;
-            group.count.textContent = `${enabled}/${group.items.length}`;
+            group.count.textContent = `${enabled}/${all}`;
             group.count.classList.toggle('active', enabled > 0);
          });
          enabledTotal.textContent = total;
@@ -440,7 +458,7 @@ const Opt = {
       // tab "map": parts of the page
       document.body.querySelectorAll('.appearance > [data-section]')
          .forEach(zone => {
-            if (!groups.find(group => group.section == zone.dataset.section)?.items.length) {
+            if (!groups.find(group => group.section == zone.dataset.section)?.items.some(item => !item.isDesktop)) {
                zone.classList.add('empty');
                zone.disabled = true;
                return;
@@ -485,7 +503,8 @@ const Opt = {
          showDetails.checked = isOn;
       };
       try {
-         setDetails(localStorage.getItem(DETAILS_KEY) == '1');
+         // a phone has no hover to show the notes: they are written from the start
+         setDetails((localStorage.getItem(DETAILS_KEY) ?? (this.isPhone ? '1' : '0')) == '1');
       } catch { /* the storage is disabled */ }
       showDetails.addEventListener('change', () => {
          setDetails(showDetails.checked);
@@ -496,6 +515,11 @@ const Opt = {
 
       searchInput.addEventListener('input', applyFilter);
       enabledOnly.addEventListener('change', applyFilter);
+      document.getElementById('show_desktop_chip').hidden = !this.isPhone;
+      showDesktop.addEventListener('change', () => {
+         applyFilter();
+         updateCounts();
+      });
       document.getElementById('search_clear')
          .addEventListener('click', () => {
             searchInput.value = '';
@@ -539,11 +563,13 @@ const Opt = {
       // The userscript can not reach other tabs: there it is only said
       const
          reloadBtn = document.getElementById('reload_tabs'),
-         canReloadTabs = typeof browser.runtime?.sendMessage == 'function';
+         canReloadTabs = typeof browser.runtime?.sendMessage == 'function',
+         tellPanel = novaPanel => this.inPanel && window.parent.postMessage({ novaPanel }, 'https://m.youtube.com');
 
       document.addEventListener('change', ({ target }) => {
          if (target.name && target.name != 'tabs') {
             saveStatus.textContent = 'Unsaved changes';
+            tellPanel('dirty');
             reloadBtn.hidden = true;
          }
       });
@@ -551,13 +577,35 @@ const Opt = {
          Promise.resolve().then(() => FormManager.saving).then(() => {
             saveStatus.textContent = canReloadTabs ? 'Saved' : 'Saved. Reload YouTube to apply';
             reloadBtn.hidden = !canReloadTabs;
+            tellPanel('clean');
          });
 
          if (evt.target?.lang_code.value != Opt.lang_code) {
             Promise.resolve(FormManager.saving).then(() => Opt.openTab('tab-plugins', 'reload_page'));
          }
       });
+      // A field that must be filled stops the saving. It may be out of the screen, filtered or in a folded section
+      let invalidShown;
+      form.addEventListener('invalid', ({ target }) => {
+         if (invalidShown) return; // the first one of this attempt
+         invalidShown = true;
+         setTimeout(() => invalidShown = false);
+
+         const group = groups.find(group => group.el.contains(target));
+         if (!group) return;
+         this.openTab('tab-plugins');
+         if (!target.getClientRects().length) {
+            searchInput.value = '';
+            enabledOnly.checked = false;
+            applyFilter();
+            setCollapsed(group, false);
+         }
+         target.closest('li').scrollIntoView({ block: 'center' });
+         saveStatus.textContent = 'Not saved: fill the marked field';
+      }, { capture: true });
+
       reloadBtn.addEventListener('click', async () => {
+         if (this.inPanel) return tellPanel('reload'); // it closes first, then the page is reloaded
          reloadBtn.disabled = true;
          const count = await browser.runtime.sendMessage({ action: 'reload-tabs' }).catch(() => 0);
          reloadBtn.disabled = false;
@@ -567,18 +615,40 @@ const Opt = {
             : 'No open YouTube tabs';
       });
 
+      // the focus is in this frame: the panel does not get the key
+      if (this.inPanel) {
+         document.addEventListener('keydown', evt => {
+            if (evt.key == 'Escape' && !evt.defaultPrevented) tellPanel('close');
+         });
+         // Firefox for Android ignores "Back" while the focus is in a frame: after a tap the focus goes back to the panel.
+         // Not from a field that has the keyboard or a list open. Not after a mouse or a key: "Tab" goes on from here
+         let isTouch;
+         const
+            PICKERS = 'select, input[type=color], input[type=time], input[type=file]',
+            FIELDS = `${PICKERS}, textarea, input:not([type=checkbox], [type=radio])`;
+         document.addEventListener('pointerdown', ({ pointerType }) => isTouch = pointerType == 'touch', true);
+         document.addEventListener('click', () => setTimeout(() => {
+            if (isTouch && !document.activeElement?.matches(FIELDS)) tellPanel('focus');
+         }));
+         document.addEventListener('change', ({ target }) => {
+            if (isTouch && target === document.activeElement && target.matches(PICKERS)) tellPanel('focus');
+         });
+      }
+
       applyFilter();
       updateCounts();
       // the form is filled from the storage later (FormManager.init)
       new MutationObserver((mutations, observer) => {
          if (document.body.classList.contains('preload')) return;
          observer.disconnect();
+         applyFilter();
          updateCounts();
       })
          .observe(document.body, { attributes: true, attributeFilter: ['class'] });
    },
 
    init() {
+      document.documentElement.classList.toggle('in-panel', this.inPanel);
       this.generate.load.apply(this, [window.nova_plugins]);
       this.eventListener();
    },

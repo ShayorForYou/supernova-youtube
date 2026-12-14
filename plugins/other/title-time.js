@@ -40,6 +40,7 @@ window.nova_plugins.push({
             // save title
             // video.addEventListener('play', pageTitle.save.bind(pageTitle));
             video.addEventListener('playing', pageTitle.save.bind(pageTitle));
+            if (!video.paused) pageTitle.save(); // the video was started before the plugin
             // update title
             video.addEventListener('timeupdate', () => pageTitle.update(video));
             // restore title

@@ -48,10 +48,7 @@ window.nova_plugins.push({
       const linkSelector = 'a[href*="/redirect?"]';
 
       function patchLink(target = required()) {
-         if (!target.matches(linkSelector)) {
-            // if (!(target = target.closest(linkSelector))) return;
-            if (!(target = target.parentElement.matches(linkSelector))) return;
-         }
+         if (!(target = target.closest?.(linkSelector))) return;
 
          if (q = NOVA.queryURL.get('q', target.href)) {
             target.href = decodeURIComponent(q);

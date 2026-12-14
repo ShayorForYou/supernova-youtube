@@ -143,6 +143,29 @@ const Plugins = {
       });
    },
 
+   // The mobile site has its own navigation events, and none of the "yt-navigate-*" of the desktop site.
+   // They are repeated under the desktop names: the plugins and the loader listen to one set of events
+   followMobileNavigation() {
+      if (location.host != 'm.youtube.com') return;
+
+      const
+         // "#searching", "#dialog": a panel over the same page
+         pageURL = () => document.URL.split('#')[0],
+         send = name => document.dispatchEvent(new CustomEvent(name));
+      let prevURL = pageURL();
+
+      const sendStart = () => {
+         if (prevURL == pageURL()) return;
+         prevURL = pageURL();
+         send('yt-navigate-start');
+      };
+      window.addEventListener('state-change', sendStart); // the address is new, the page is not drawn yet
+      window.addEventListener('state-navigateend', () => {
+         sendStart();
+         send('yt-navigate-finish');
+      });
+   },
+
    run: ({ user_settings, app_ver, issues_url }) => {
       // console.debug('plugins.run', ...arguments);
       if (!window.nova_plugins?.length) return console.error('nova_plugins empty', window.nova_plugins);

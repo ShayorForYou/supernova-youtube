@@ -64,6 +64,7 @@ window.nova_plugins.push({
             let wasMuted = false; // the sound was off before the segment: it stays off after it
             let mutedSegment; // for the notification after it
             let videoId; // share for console
+            let loadingId; // the segments of this video are on the way
 
             // reset chapterList
             video.addEventListener('loadeddata', init.bind(video));
@@ -75,10 +76,12 @@ window.nova_plugins.push({
 
             async function init() {
                const id = NOVA.queryURL.get('v') || movie_player.getVideoData().video_id;
-               videoId = id;
+               if (loadingId === id) return; // called for the loaded video and by its "loadeddata"
+               videoId = loadingId = id;
                segmentsList = allSegments = []; // the segments of the previous video don't apply while the new ones load
                renderSeekbar();
-               const list = await loadSegmentsForSkip(id) || [];
+               const list = await loadSegmentsForSkip(id)
+                  .finally(() => { if (loadingId === id) loadingId = null; }) || [];
                // after "await": "undoToast" is defined below this function, and the first call is before it
                undoToast?.hide(); // a toast of the previous video
                if (id !== videoId) return; // another video was opened meanwhile
@@ -102,6 +105,12 @@ window.nova_plugins.push({
                      inset: 0;
                      z-index: 33;
                      pointer-events: none;
+                  }
+                  /* mobile: the bar is a line without a height, its knob stays over the segments */
+                  .ytPlayerProgressBarProgressBar > #${SEEKBAR_ID} {
+                     inset: -1px 0 auto;
+                     height: 3px;
+                     z-index: auto;
                   }
                   #${SEEKBAR_ID} > span {
                      position: absolute;
@@ -132,7 +141,9 @@ window.nova_plugins.push({
                   this.mode = mode;
                   this.videoId = videoId;
                   if (!this.el) this.create();
-                  if (!this.el.isConnected) movie_player.append(this.el);
+                  // mobile: the controls lie over "#movie_player" and would take the tap
+                  const container = (NOVA.isMobile && document.getElementById('player-container-id')) || movie_player;
+                  if (this.el.parentElement !== container) container.append(this.el);
 
                   this.el.style.setProperty('--nova-sb-color', `rgb(${getSegmentColor(category)})`);
                   // At the top: the bottom has the subtitles (raised over the controls), they would cross it.
@@ -329,8 +340,15 @@ window.nova_plugins.push({
                         transition: transform .3s linear;
                      }
                      /* the time stops while the pointer is over it */
-                     #${this.ID}:hover::after {
-                        animation-play-state: paused;
+                     @media (hover: hover) {
+                        #${this.ID}:hover::after { animation-play-state: paused; }
+                     }
+                     /* touch: there is no Enter key, the button is enough */
+                     @media (hover: none) {
+                        #${this.ID} { top: 8px; left: 8px; gap: 10px; padding: 5px 5px 5px 12px; }
+                        #${this.ID} .nova-sb-hint { display: none; }
+                        #${this.ID} .nova-sb-text { justify-content: center; }
+                        #${this.ID} button { min-height: 36px; }
                      }
                      @keyframes nova-sb-undo-time {
                         from { transform: scaleX(1); }
@@ -361,8 +379,8 @@ window.nova_plugins.push({
                      evt.stopPropagation();
                      this.act();
                   });
-                  el.addEventListener('click', evt => evt.stopPropagation());
-                  el.addEventListener('dblclick', evt => evt.stopPropagation());
+                  ['click', 'dblclick', ...(NOVA.isMobile ? ['touchstart', 'touchend', 'pointerdown', 'pointerup'] : [])]
+                     .forEach(name => el.addEventListener(name, evt => evt.stopPropagation(), { passive: true }));
                   // the time to undo is over
                   el.addEventListener('animationend', ({ animationName }) => {
                      if (animationName === 'nova-sb-undo-time') this.hide();
@@ -384,7 +402,9 @@ window.nova_plugins.push({
                   return;
                }
                const duration = video.duration;
-               const bar = document.body.querySelector('#movie_player .ytp-progress-bar');
+               const bar = document.body.querySelector(NOVA.isMobile
+                  ? '#player-container-id .ytPlayerProgressBarProgressBar'
+                  : '#movie_player .ytp-progress-bar');
                if (!Number.isFinite(duration) || !duration || !bar) return;
 
                const layer = document.createElement('div');
@@ -397,7 +417,10 @@ window.nova_plugins.push({
                   mark.style.backgroundColor = `rgb(${getSegmentColor(category)})`;
                   layer.append(mark);
                }
-               bar.append(layer);
+               // mobile: under the knob
+               const knob = NOVA.isMobile && bar.querySelector(':scope > yt-progress-bar-playhead');
+               if (knob) knob.before(layer);
+               else bar.append(layer);
             }
 
             if (user_settings['player-float-progress-bar']) {
@@ -407,6 +430,8 @@ window.nova_plugins.push({
             }
 
             function handleTimeUpdate({ target }) { // this == target
+               // the mobile site creates its controls later and draws them again
+               if (NOVA.isMobile && allSegments.length && !document.getElementById(SEEKBAR_ID)) renderSeekbar();
                // an ad plays in the same video element: its time is not the time of the video
                if (!segmentsList.length && !muting) return;
                if (movie_player.classList.contains('ad-showing')) return;
@@ -700,12 +725,12 @@ window.nova_plugins.push({
          // 'title:de': '[Ctrl+Click] um mehrere auszuwählen',
          'title:pl': 'Ctrl+kliknięcie, aby zaznaczyć kilka',
          // 'title:ua': '[Ctrl+Click] щоб обрати декілька',
-         multiple: null, // don't use - selected: true
-         required: true, // don't use - selected: true
+         multiple: null, // the rows with "selected" are the default, as in "loadSegmentsForSkip"
+         required: true,
          size: 9, // = options.length
          options: [
             {
-               label: 'Ads/Sponsor', value: 'sponsor',
+               label: 'Ads/Sponsor', value: 'sponsor', selected: true,
                // 'label:zh': '',
                // 'label:ja': '',
                // 'label:ko': '',
@@ -722,7 +747,7 @@ window.nova_plugins.push({
                title: 'Paid promotion, paid referrals and direct advertisements',
             },
             {
-               label: 'Unpaid/Self promotion', value: 'selfpromo',
+               label: 'Unpaid/Self promotion', value: 'selfpromo', selected: true,
                // 'label:zh': '',
                // 'label:ja': '',
                // 'label:ko': '',
@@ -740,7 +765,7 @@ window.nova_plugins.push({
             },
             {
                // label: 'Interaction Reminder (Subscribe)', value: 'interaction',
-               label: 'Reminder subscribe', value: 'interaction',
+               label: 'Reminder subscribe', value: 'interaction', selected: true,
                // 'label:zh': '',
                // 'label:ja': '',
                // 'label:ko': '',
@@ -758,7 +783,7 @@ window.nova_plugins.push({
             },
             {
                // label: 'Intermission/Intro Animation', value: 'intro',
-               label: 'Intro', value: 'intro',
+               label: 'Intro', value: 'intro', selected: true,
                // 'label:zh': '',
                // 'label:ja': '',
                // 'label:ko': '',
@@ -775,7 +800,7 @@ window.nova_plugins.push({
                // title: 'An interval without actual content. Could be a pause, static frame, repeating animation',
             },
             {
-               label: 'Endcards/Credits', value: 'outro',
+               label: 'Endcards/Credits', value: 'outro', selected: true,
                // 'label:zh': '',
                // 'label:ja': '',
                // 'label:ko': '',

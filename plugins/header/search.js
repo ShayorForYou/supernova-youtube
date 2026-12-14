@@ -29,7 +29,12 @@ window.nova_plugins.push({
       if (!NOVA.queryURL.has('sp')
          && (sp = user_settings.search_query_date || user_settings.search_query_sort)
       ) {
-         location.href = NOVA.queryURL.set({ 'sp': sp });
+         // The codes are case-sensitive, and the settings keep them in lower case: "cam%253d" => "CAM%3D"
+         const
+            CODES = ['CAI', 'CAM', 'CAE', 'EgIIAQ', 'EgIIAg', 'EgIIAw', 'EgIIBA', 'EgIIBQ'],
+            [name] = sp.split('%'),
+            code = CODES.find(i => i.toLowerCase() == name.toLowerCase()) || name;
+         location.href = NOVA.queryURL.set({ 'sp': code + sp.slice(name.length).replaceAll(/%253d/gi, '%3D') });
          // location.replace(NOVA.queryURL.set({ 'sp': sp }));
       }
 

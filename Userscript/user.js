@@ -103,29 +103,25 @@ function appLander() {
       appRun();
    }
 
-   let prevURL = document.URL;
-   const isURLChanged = () => prevURL == document.URL ? false : prevURL = document.URL;
+   // without the hash: on the mobile site it opens a panel ("#searching"), not another page
+   const pageURL = () => document.URL.split('#')[0];
+   let prevURL = pageURL();
+   const isURLChanged = () => prevURL == pageURL() ? false : prevURL = pageURL();
 
    // on page updated url
-   // Solution 1 (HTML). Skip first page transition
-   if (location.host == 'm.youtube.com') {
-      window.addEventListener('transitionend', ({ target }) => target.id == 'progress' && isURLChanged() && appRun());
-   }
-   // Solution 2 (API)
-   else {
-      document.addEventListener('yt-navigate-start', () => isURLChanged() && appRun());
-      window.addEventListener('popstate', () => isURLChanged() && appRun());
+   document.addEventListener('yt-navigate-start', () => isURLChanged() && appRun());
+   window.addEventListener('popstate', () => isURLChanged() && appRun());
+   Plugins.followMobileNavigation();
 
-      // miniplayer fix (issue #145 of the original project)
-      document.addEventListener('yt-action', evt => {
-         if (location.pathname == '/watch'
-            && (evt.detail?.actionName == 'yt-cache-miniplayer-page-action')
-            && isURLChanged()
-         ) {
-            appRun();
-         }
-      });
-   }
+   // miniplayer fix (issue #145 of the original project)
+   document.addEventListener('yt-action', evt => {
+      if (location.pathname == '/watch'
+         && (evt.detail?.actionName == 'yt-cache-miniplayer-page-action')
+         && isURLChanged()
+      ) {
+         appRun();
+      }
+   });
 
    function appRun() {
       console.groupCollapsed('plugins status');

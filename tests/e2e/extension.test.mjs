@@ -357,3 +357,125 @@ test('settings over the limit of the synced storage are kept locally', async () 
    await browser.worker.evaluate(settings => Storage.setParams(settings, 'sync'), { [ENABLED]: true });
    assert.deepEqual(await browser.worker.evaluate(() => new Promise(resolve => Storage.getParams(resolve, 'sync'))), { [ENABLED]: true });
 });
+
+test('the reverse playlist order changes only the playlist, and its button can be switched', async () => {
+   await browser.setSettings({ 'playlist-reverse': true, playlist_reverse_auto_enabled: true });
+   const page = await browser.context.newPage();
+   const log = watchPage(page);
+   await page.goto('https://www.youtube.com/watch?v=b&list=PLtest');
+   await page.waitForFunction(() => window.nova_plugins?.find(plugin => plugin.id == 'playlist-reverse')?.was_init);
+
+   await addPlaylist(page);
+   const state = () => playlistState(page);
+   const
+      original = { order: 'a,b,c,d,message', index: [1, 1], next: ['c,c,a', 'd,d,'] },
+      reversed = { order: 'd,c,b,a,message', index: [2, 2], next: ['a,a,c', 'd,d,'] },
+      button = page.locator('#nova-playlist-reverse-btn');
+
+   await button.waitFor({ state: 'attached' });
+   assert.equal(await button.getAttribute('aria-pressed'), 'true');
+   assert.deepEqual(await state(), reversed);
+
+   await button.dispatchEvent('click');
+   assert.equal(await button.getAttribute('aria-pressed'), 'false');
+   assert.deepEqual(await state(), original);
+
+   await button.dispatchEvent('click');
+   assert.deepEqual(await state(), reversed);
+
+   // YouTube builds its buttons again
+   await page.evaluate(() => document.querySelector('#top-level-buttons-computed').replaceChildren());
+   await button.waitFor({ state: 'attached' });
+
+   assert.equal(await page.evaluate(() => window.pageDataSet), undefined, 'the data of the whole page is not set');
+
+   // in a mix the button is shown, but does nothing
+   const setMix = isInfinite => page.evaluate(isInfinite => {
+      const manager = document.querySelector('yt-playlist-manager');
+      manager.setPlaylistData({ ...manager.getPlaylistData(), isInfinite });
+      document.dispatchEvent(new Event('yt-page-data-updated'));
+   }, isInfinite);
+   await setMix(true);
+   await page.waitForFunction(() => document.querySelector('#nova-playlist-reverse-btn').ariaDisabled == 'true');
+   assert.equal(await button.getAttribute('title'), 'Not available for mixes');
+   assert.equal(await button.getAttribute('aria-pressed'), 'false');
+   const { order } = await state();
+   await button.dispatchEvent('click');
+   assert.equal((await state()).order, order);
+
+   await setMix(false);
+   await page.waitForFunction(() => document.querySelector('#nova-playlist-reverse-btn').ariaDisabled == 'false');
+   assert.equal(await button.getAttribute('title'), 'Reverse playlist order is ON');
+   assert.deepEqual(log.errors.filter(({ text }) => /UNCAUGHT|PLUGIN/.test(text)), []);
+   await page.close();
+});
+
+test('a playlist is not touched while the reverse order is off, and its autoplay can be turned off', async () => {
+   await browser.setSettings({ 'playlist-reverse': true, 'playlist-toggle-autoplay': true, playlist_autoplay: false });
+   const page = await browser.context.newPage();
+   const log = watchPage(page);
+   await page.goto('https://www.youtube.com/watch?v=b&list=PLtest');
+   await page.waitForFunction(() => window.nova_plugins?.find(plugin => plugin.id == 'playlist-reverse')?.was_init);
+   await addPlaylist(page);
+   await page.locator('#nova-playlist-reverse-btn').waitFor({ state: 'attached' });
+
+   await page.waitForTimeout(300);
+   assert.equal(await page.evaluate(() => window.playlistSetCount), undefined);
+   assert.equal((await playlistState(page)).order, 'a,b,c,d,message');
+   assert.equal(await page.evaluate(() => document.querySelector('yt-playlist-manager').polymerController.canAutoAdvance_), false);
+   assert.deepEqual(log.errors.filter(({ text }) => /UNCAUGHT|PLUGIN/.test(text)), []);
+   await page.close();
+});
+
+// The parts of the watch page the playlist plugins work with
+function addPlaylist(page) {
+   return page.evaluate(() => {
+      const
+         video = videoId => ({ playlistPanelVideoRenderer: { videoId } }),
+         endpoint = videoId => ({ watchEndpoint: { videoId } }),
+         watch = document.createElement('ytd-watch-flexy'),
+         manager = document.createElement('yt-playlist-manager'),
+         player = document.createElement('div');
+      watch.innerHTML = '<div id="playlist"><div id="playlist-action-menu"><div id="top-level-buttons-computed"></div></div></div>';
+      watch.updatePageData_ = () => window.pageDataSet = true;
+      player.id = 'ytd-player';
+
+      let playlist = {
+         playlistId: 'PLtest',
+         contents: [video('a'), video('b'), video('c'), video('d'), { messageRenderer: {} }],
+         totalVideos: 4, currentIndex: 1, localCurrentIndex: 1,
+      };
+      manager.getPlaylistData = () => playlist;
+      manager.setPlaylistData = data => {
+         playlist = data;
+         window.playlistSetCount = (window.playlistSetCount || 0) + 1;
+         manager.dispatchEvent(new Event('yt-playlist-data-updated', { bubbles: true }));
+      };
+      manager.polymerController = {
+         canAutoAdvance_: true,
+         autoplayData: {
+            sets: [
+               { mode: 'NORMAL', autoplayVideo: endpoint('c'), nextButtonVideo: endpoint('c'), previousButtonVideo: endpoint('a') },
+               { mode: 'SHUFFLE', autoplayVideo: endpoint('d'), nextButtonVideo: endpoint('d') },
+            ],
+         },
+      };
+      manager.setAutoplayRenderer = data => manager.polymerController.autoplayData = data;
+      document.body.append(watch, manager, player);
+      document.dispatchEvent(new Event('yt-page-data-updated'));
+   });
+}
+
+function playlistState(page) {
+   return page.evaluate(() => {
+      const
+         manager = document.querySelector('yt-playlist-manager'),
+         { contents, currentIndex, localCurrentIndex } = manager.getPlaylistData(),
+         id = endpoint => endpoint?.watchEndpoint.videoId;
+      return {
+         order: contents.map(item => item.playlistPanelVideoRenderer?.videoId || 'message').join(),
+         index: [currentIndex, localCurrentIndex],
+         next: manager.polymerController.autoplayData.sets.map(set => [id(set.autoplayVideo), id(set.nextButtonVideo), id(set.previousButtonVideo)].join()),
+      };
+   });
+}

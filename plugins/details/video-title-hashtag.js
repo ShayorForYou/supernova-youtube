@@ -15,7 +15,7 @@ window.nova_plugins.push({
    // 'title:de': '',
    // 'title:pl': '',
    // 'title:ua': '',
-   run_on_pages: 'watch',
+   run_on_pages: 'watch, -mobile',
    section: 'details',
    // desc: '',
    _runtime: user_settings => {

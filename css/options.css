@@ -1003,6 +1003,20 @@ input[type=search]:placeholder-shown + #search_clear {
    font-weight: 500;
 }
 
+/* a phone: the plugin works on the desktop site only */
+.info > i {
+   display: inline-block;
+   margin-left: 6px;
+   padding: 0 4px;
+   border: 1px solid var(--line-2);
+   border-radius: 3px;
+   color: var(--muted);
+   font: 500 9px/1.5 var(--mono);
+   letter-spacing: .06em;
+   text-transform: uppercase;
+   vertical-align: 1px;
+}
+
 /* needs the API key */
 .info > b {
    display: inline-block;
@@ -1147,6 +1161,11 @@ body.details .hint {
    text-transform: uppercase;
 }
 
+.card > ol {
+   margin: 0;
+   padding-left: 1.5em;
+}
+
 .about fieldset {
    display: flex;
    flex-wrap: wrap;
@@ -1200,4 +1219,282 @@ body.details .hint {
    .status {
       display: none;
    }
+}
+
+/* ---------- touch and phones ---------- */
+
+.chip[hidden] {
+   display: none;
+}
+
+/* no pointer: a note on hover would stay after a tap. "Details" shows them */
+@media (hover: none) {
+   [tooltip]:not([tooltip=""])::after,
+   body:not(.details) :is(.desc, .hint),
+   .search_box > kbd {
+      display: none;
+   }
+}
+
+/* Touch only: the popup of the desktop browser is as wide as "body" asks, it must keep its width.
+   Both conditions: Firefox for Android may report no pointer at all, other browsers report a hover on a touch screen */
+@media (max-width: 640px) and (pointer: coarse), (max-width: 640px) and (hover: none) {
+   :root {
+      --toolbar-h: 109px; /* two rows */
+   }
+
+   html {
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+   }
+
+   body {
+      min-width: 0;
+      font-size: 15px;
+      overflow-wrap: anywhere;
+   }
+
+   .wrapper {
+      padding: 0 14px calc(32px + env(safe-area-inset-bottom));
+   }
+
+   /* the name, then the tabs: three equal parts */
+   .tabbed {
+      gap: 0;
+   }
+
+   .brand {
+      padding: 8px 0 6px;
+   }
+
+   .brand:not(:has(+ .update:not([hidden]))) {
+      flex: 0 0 100%;
+   }
+
+   .brand:has(+ .update:not([hidden])) {
+      margin-right: 10px;
+   }
+
+   .brand img {
+      width: 26px;
+      height: 26px;
+   }
+
+   .brand b {
+      font-size: 17px;
+   }
+
+   .update {
+      height: 32px;
+      margin: 0 0 0 auto;
+      border-radius: 16px;
+   }
+
+   .update button {
+      width: 32px;
+      height: 32px;
+   }
+
+   .tabbed > label {
+      flex: 1 1 0;
+      padding: 12px 0;
+      font-size: 12px;
+      text-align: center;
+   }
+
+   /* the search, then the filters and "Save" */
+   .toolbar {
+      flex-wrap: wrap;
+      align-content: center;
+      gap: 8px 6px;
+      padding: 8px 0;
+   }
+
+   .search_box {
+      flex: 0 0 100%;
+   }
+
+   .search_box input[type=search] {
+      min-height: 42px;
+      padding: 4px 44px 4px 12px;
+   }
+
+   .search_box #search_clear {
+      top: 0;
+      right: 0;
+      width: 42px;
+      height: 42px;
+      font-size: 14px;
+   }
+
+   .chip,
+   button {
+      min-height: 42px;
+   }
+
+   .chip {
+      padding: 2px 9px;
+      font-size: 13px;
+   }
+
+   .toolbar button[type=submit] {
+      min-width: 70px;
+      margin-left: auto;
+      padding: 2px 8px;
+      font-size: 12px;
+   }
+
+   /* a bar at the bottom, only when there is something to do: "Saved" is said by the button */
+   #reload_tabs:not([hidden]) {
+      position: fixed;
+      z-index: 6;
+      right: 14px;
+      bottom: calc(14px + env(safe-area-inset-bottom));
+      left: 14px;
+      min-height: 48px;
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      box-shadow: var(--shadow);
+   }
+
+   /* under 16px the browser zooms the page when the field gets the focus */
+   input:is([type=text], [type=search], [type=number], [type=time], [type=url]),
+   select,
+   textarea {
+      font-size: 16px;
+   }
+
+   input:is([type=text], [type=number], [type=time], [type=url]),
+   select:not([multiple]) {
+      min-height: 42px;
+   }
+
+   input[type=color] {
+      width: 48px;
+      height: 36px;
+   }
+
+   input[type=radio] {
+      width: 22px;
+      height: 22px;
+   }
+
+   input[type=checkbox] {
+      --w: 48px;
+      --h: 24px;
+   }
+
+   input[type=checkbox]::after {
+      left: 8px;
+      font-size: 10px;
+   }
+
+   .item ul input[type=checkbox] {
+      --w: 40px;
+      --h: 20px;
+   }
+
+   #plugins {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 22px;
+   }
+
+   .group > h2 {
+      align-items: center;
+      padding: 0 4px;
+   }
+
+   .group > h2 > button {
+      min-height: 42px;
+      font-size: 13px;
+   }
+
+   /* always shown: there is no hover to find that a section folds */
+   .group > h2 > button::after {
+      opacity: 1;
+   }
+
+   .count {
+      font-size: 13px;
+   }
+
+   .item {
+      min-height: 50px;
+      padding: 10px 4px;
+   }
+
+   .info > :is(b, i) {
+      font-size: 10px;
+   }
+
+   body.details .desc {
+      margin: 3px 0 0;
+      font-size: 13px;
+   }
+
+   body.details .hint {
+      font-size: 12px;
+   }
+
+   .item > ul {
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 14px;
+   }
+
+   .item > ul > li {
+      grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+      min-height: 42px;
+   }
+
+   .item > ul > li > :is(input[type=text], input[type=url], select) {
+      width: auto;
+      max-width: 46vw;
+   }
+
+   .item > ul > li > :is(textarea, select[multiple]) {
+      width: 100%;
+      max-width: none;
+   }
+
+   select[multiple] > option {
+      padding-block: 10px;
+   }
+
+   .note,
+   .about legend,
+   .credits {
+      font-size: 13px;
+   }
+
+   .about {
+      grid-template-columns: minmax(0, 1fr);
+   }
+
+   .card > div.between {
+      min-height: 44px;
+   }
+
+   .links {
+      gap: 14px;
+   }
+
+   .appearance > * > span {
+      font-size: 10px;
+      letter-spacing: .04em;
+   }
+}
+
+/* In the panel over the mobile site: the panel has its own title. The page under it does not scroll */
+html.in-panel {
+   overscroll-behavior: contain;
+}
+
+.in-panel .brand {
+   display: none;
+}
+
+.in-panel .update {
+   margin: 8px 0 0;
 }

@@ -221,8 +221,19 @@ const NOVA = {
          // https://github.com/CoeJoder/waitForKeyElements.js
          // https://update.greasyfork.org/scripts/419640/887637/onElementReady.js
 
+         // The mobile site shows an empty <video> first and puts another one in its place when the playback starts,
+         // and again another one if the device fails to decode it (then the player tries the next codec).
+         // Only the last one plays: the others are skipped until a video has its first frame
+         const
+            isMobileVideo = location.host == 'm.youtube.com' && /\bvideo\b/.test(selector),
+            findElement = () => {
+               const element = container.querySelector(selector);
+               if (isMobileVideo && element instanceof HTMLVideoElement && element.readyState < 2) return null;
+               return element;
+            };
+
          // resolve
-         if (el = container.querySelector(selector)) {
+         if (el = findElement()) {
             // console.debug('[1]', selector);
             return resolve(el);
          }
@@ -233,7 +244,12 @@ const NOVA = {
          if (container === document || container === document.body) {
             const job = { check: queryElement };
             NOVA._pageWatch.add(job);
-            stopWatch = () => NOVA._pageWatch.remove(job);
+            // "capture": the plugin gets the video before its own "loadeddata" listeners are called, they get this event too
+            if (isMobileVideo) document.addEventListener('loadeddata', queryElement, true);
+            stopWatch = () => {
+               NOVA._pageWatch.remove(job);
+               document.removeEventListener('loadeddata', queryElement, true);
+            };
          }
          // a part of the page: its own observer
          else {
@@ -288,7 +304,7 @@ const NOVA = {
          }
 
          function queryElement() {
-            const element = container.querySelector(selector);
+            const element = findElement();
             if (element) {
                stopJob();
                resolve(element);
@@ -1315,6 +1331,7 @@ const NOVA = {
          if (typeof this.fadeBezel === 'number') clearTimeout(this.fadeBezel); // reset fade
 
          const bezelEl = document.body.querySelector('.ytp-bezel-text');
+         if (!bezelEl && this.isMobile) return this.mobileNote(text);
          if (!bezelEl) return console.error(`showOSD ${text}=>${bezelEl}`);
 
          const
@@ -1867,6 +1884,48 @@ const NOVA = {
    },
 
    /**
+    * The player of the mobile site: the controls lie over "#movie_player" and take the taps, so a click on the player
+    * is not inside of "#movie_player", and what must be tapped is added here
+   */
+   PLAYER_AREA: '#player-container-id, #movie_player',
+
+   // a short message over the mobile player, which has no own element for it
+   mobileNote(text) {
+      const ID = 'nova-mobile-note';
+      let el = document.getElementById(ID);
+      if (!el) {
+         const player = document.body.querySelector('#player-container-id');
+         if (!player) return;
+         this.css.push(
+            `#${ID} {
+               position: absolute;
+               top: 12px;
+               left: 50%;
+               z-index: 61;
+               translate: -50% 0;
+               max-width: 90%;
+               padding: 6px 12px;
+               border-radius: 14px;
+               background: rgba(15, 15, 15, .8);
+               color: #fff;
+               font: 500 14px/1.3 Roboto, Arial, sans-serif;
+               text-align: center;
+               pointer-events: none;
+               opacity: 0;
+               transition: opacity .15s;
+            }
+            #${ID}.show { opacity: 1; }`);
+         el = document.createElement('div');
+         el.id = ID;
+         player.append(el);
+      }
+      el.textContent = text;
+      el.classList.add('show');
+      clearTimeout(this.mobileNoteTimer);
+      this.mobileNoteTimer = setTimeout(() => el.classList.remove('show'), 1200);
+   },
+
+   /**
     * @return {boolean}
    */
    // isMusicChannel() {
@@ -2396,6 +2455,232 @@ const NOVA = {
          },
       };
 
+   })(),
+
+   // The playlist beside the video (desktop). Several plugins work with it: one place owns its order and its buttons.
+   // Nothing runs until a plugin uses it
+   playlist: (() => {
+      const
+         buttons = [],
+         copies = new WeakMap(), // data in another order => {source: the data of YouTube, token: made by}
+         MENU = 'ytd-watch-flexy #playlist #playlist-action-menu',
+         CONTAINER = MENU + ' #top-level-buttons-computed';
+
+      let order, started, watchedMenu, menuObserver; // "order": see "setOrder"
+
+      const
+         getManager = () => document.body.querySelector('yt-playlist-manager'),
+         // private fields are only in the controller of the element
+         getController = el => el?.polymerController || el,
+         getSource = data => copies.get(data)?.source || data;
+
+      return {
+         getManager: () => getController(getManager()),
+
+         /** @return {object*} the playlist in the order it is shown */
+         getData() {
+            const data = getManager()?.getPlaylistData?.();
+            return data?.contents?.length ? data : undefined;
+         },
+
+         /** @return {object*} the playlist as YouTube made it */
+         getSourceData() {
+            return getSource(this.getData());
+         },
+
+         /**
+          * @param {object} new_order
+          *    getToken(source) - what the order depends on (string). Empty: the order is off
+          *    playlist(source), autoplay(source) - return a changed copy, never change the source
+          *    update(is_used) - the order is (not) used now
+          */
+         setOrder(new_order) {
+            order = new_order;
+            start();
+            apply();
+         },
+
+         applyOrder: apply,
+
+         /**
+          * Adds the element to the buttons of the playlist (loop, shuffle), also after YouTube builds them again
+          * @param {HTMLElement} button
+          * @param {boolean} in_mix - works in a mix too. It is endless: it has no order and no end
+          */
+         addButton(button, in_mix = false) {
+            buttons.push({ button, in_mix });
+            // a click on the header of a mix collapses the panel
+            button.addEventListener('click', evt => evt.stopPropagation());
+            start();
+            placeButtons();
+         },
+
+         /** @return {HTMLButtonElement} */
+         createButton({ id, label, icon, onclick }) {
+            const
+               button = document.createElement('button'),
+               // not innerHTML: the page requires 'TrustedHTML'
+               svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+
+            button.id = id;
+            button.type = 'button';
+            button.className = 'nova-playlist-btn';
+            button.setAttribute('aria-label', label);
+            svg.setAttribute('viewBox', icon.viewBox);
+            svg.setAttribute('aria-hidden', 'true');
+            icon.paths.forEach(d => {
+               const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+               path.setAttribute('d', d);
+               svg.append(path);
+            });
+            button.append(svg);
+            button.addEventListener('click', () => (button.ariaDisabled != 'true') && onclick());
+
+            if (!this.cssAdded) {
+               this.cssAdded = true;
+               NOVA.css.push(
+                  `${MENU}:has(> .nova-playlist-btn) {
+                     display: flex;
+                     align-items: center;
+                  }
+                  .nova-playlist-btn {
+                     width: 40px;
+                     height: 40px;
+                     padding: 10px;
+                     box-sizing: border-box;
+                     border: 0;
+                     border-radius: 50%;
+                     background: none;
+                     cursor: pointer;
+                  }
+                  .nova-playlist-btn svg {
+                     display: block;
+                     width: 100%;
+                     height: 100%;
+                     fill: var(--yt-spec-text-primary, gray);
+                  }
+                  .nova-playlist-btn:hover { background-color: var(--yt-spec-badge-chip-background, rgba(128, 128, 128, .2)); }
+                  .nova-playlist-btn[aria-pressed=true] svg { fill: #2196f3; }
+                  .nova-playlist-btn[aria-disabled=true] { opacity: .4; cursor: not-allowed; }`);
+            }
+            return button;
+         },
+      };
+
+      function start() {
+         if (started) return;
+         started = true;
+
+         // Both events repeat on every page change. The plugin may start before or after the first of them
+         document.addEventListener('yt-page-data-updated', () => {
+            apply();
+            placeButtons();
+         });
+         // YouTube has set its own order (again). Not inside of its call: after it
+         document.addEventListener('yt-playlist-data-updated', () => queueMicrotask(apply));
+         // the player gets its queue later than the page gets the playlist, a moment after this event
+         document.addEventListener('yt-player-updated', () => {
+            NOVA.waitUntil(() => document.getElementById('movie_player')?.getPlaylist?.()?.length, 100, 10)
+               .then(syncPlayerQueue)
+               .catch(() => { }); // a video without a playlist
+         });
+      }
+
+      // Changes only the playlist. The data of the whole page must not be set again (ytd-watch-flexy "updatePageData_"):
+      // while the page is loading this leaves it without the title, the comments and the related videos
+      function apply() {
+         if (!order || NOVA.currentPage != 'watch' || !NOVA.queryURL.has('list')) return;
+
+         const
+            manager = getManager(),
+            playlist = NOVA.playlist.getData(),
+            autoplay = getController(manager)?.autoplayData;
+
+         if (!playlist || playlist.isInfinite) return; // a mix has no end
+
+         // "undefined" is also the token of the data that is not changed
+         const token = order.getToken(getSource(playlist)) || undefined;
+
+         if (autoplay?.sets && copies.get(autoplay)?.token != token) {
+            manager.setAutoplayRenderer(makeCopy(autoplay, 'autoplay'));
+         }
+         if (copies.get(playlist)?.token != token) {
+            manager.setPlaylistData(makeCopy(playlist, 'playlist'));
+            scrollToCurrent();
+         }
+         syncPlayerQueue();
+         order.update(Boolean(token));
+
+         function makeCopy(data, type) {
+            const source = getSource(data);
+            if (!token) return source;
+            const copy = order[type](source);
+            copies.set(copy, { source, token });
+            return copy;
+         }
+      }
+
+      // The queue of the player: the link and the tooltip of its "next" button
+      function syncPlayerQueue() {
+         const
+            toIds = contents => contents.map(item => item.playlistPanelVideoRenderer?.videoId).filter(Boolean),
+            playlist = NOVA.playlist.getData(),
+            queue = document.getElementById('movie_player')?.getPlaylist?.();
+
+         if (!playlist || !queue?.length) return;
+         // not changed by us, and the player has not been either
+         if (!copies.has(playlist) && !syncPlayerQueue.changed) return;
+
+         const ids = toIds(playlist.contents);
+         if (ids.length == queue.length && ids.every((id, idx) => id == queue[idx])) return;
+
+         syncPlayerQueue.changed = copies.has(playlist);
+         getController(document.getElementById('ytd-player'))?.updatePlayerPlaylist_?.(playlist);
+      }
+
+      function scrollToCurrent() {
+         requestAnimationFrame(() => {
+            const
+               item = document.body.querySelector('ytd-watch-flexy #playlist ytd-playlist-panel-video-renderer[selected]'),
+               list = item?.parentElement;
+            if (list) list.scrollTop += item.getBoundingClientRect().top - list.getBoundingClientRect().top;
+         });
+      }
+
+      async function placeButtons() {
+         if (!buttons.length || NOVA.currentPage != 'watch' || !NOVA.queryURL.has('list')) return;
+
+         const menu = await NOVA.waitSelector(MENU, { destroy_after_page_leaving: true });
+         if (!menu) return;
+         append();
+
+         // YouTube builds its buttons again after some page changes, and ours are lost
+         if (menu != watchedMenu) {
+            watchedMenu = menu;
+            menuObserver ||= new MutationObserver(() => append());
+            menuObserver.disconnect();
+            menuObserver.observe(menu, { childList: true, subtree: true });
+         }
+      }
+
+      function append() {
+         const
+            isMix = NOVA.playlist.getData()?.isInfinite,
+            // a mix has no loop and shuffle buttons: the place for them is empty
+            container = document.body.querySelector(CONTAINER) || (isMix && document.body.querySelector(MENU));
+
+         buttons.forEach(({ button, in_mix }) => {
+            if (!in_mix) {
+               // not "disabled": the tooltip and the focus still work
+               button.setAttribute('aria-disabled', Boolean(isMix));
+               if (isMix) { // on a usual playlist the order sets them ("update")
+                  button.setAttribute('aria-pressed', false);
+                  button.title = 'Not available for mixes';
+               }
+            }
+            if (container && button.parentElement != container) container.append(button);
+         });
+      }
    })(),
 
    /**

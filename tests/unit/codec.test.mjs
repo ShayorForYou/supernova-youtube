@@ -24,9 +24,12 @@ const familyOf = type => /av01/.test(type) ? 'av1' : /vp0?9/.test(type) ? 'vp9' 
  * @param {string[]} hardware - families the device decodes in hardware ("powerEfficient")
  * @param {*} cache - the stored answer of the last page
  */
-async function run({ settings = {}, screen = { width: 1920, height: 1080 }, dpr = 1, supported = ['av1', 'vp9', 'h264'], hardware = [], cache } = {}) {
+async function run({ settings = {}, screen = { width: 1920, height: 1080 }, dpr = 1, supported = ['av1', 'vp9', 'h264'], hardware = [], cache, failed } = {}) {
    const store = cache === undefined ? {} : { 'nova-video-codec-auto': JSON.stringify(cache) };
+   if (failed) store['nova-video-codec-failed'] = String(failed);
+   const listeners = {};
    const window = {
+      document: { addEventListener: (name, listener) => { listeners[name] = listener; } },
       nova_plugins: [],
       screen, devicePixelRatio: dpr,
       Promise,
@@ -45,7 +48,7 @@ async function run({ settings = {}, screen = { width: 1920, height: 1080 }, dpr 
       getItem: key => store[key] ?? null,
       setItem: (key, value) => { store[key] = String(value); },
    };
-   vm.runInNewContext(source, { window, localStorage, console });
+   vm.runInNewContext(source, { window, localStorage, console: { ...console, warn() { } }, setTimeout });
    const plugin = window.nova_plugins[0];
    plugin._document_start({ 'video-codec': 'on', ...settings });
 
@@ -56,7 +59,7 @@ async function run({ settings = {}, screen = { width: 1920, height: 1080 }, dpr 
    });
    const before = answers(); // before the asynchronous check of the device
    await new Promise(resolve => setTimeout(resolve, 10));
-   return { window, before, after: answers(), cache: store['nova-video-codec-auto'] };
+   return { window, before, after: answers(), cache: store['nova-video-codec-auto'], answers, listeners, store };
 }
 
 test('video-codec: "AV1" and "AV1 and VP9" avoid the codecs from the start', async () => {
@@ -169,4 +172,28 @@ test('video-codec: auto keeps VP9 when "Video quality" is set above 1080p (H.264
    // a manual choice is kept as it is
    const r = await run({ settings: { video_codec_avoid: 'av1-vp9', 'video-quality': 'on', video_quality: 'hd2160' } });
    assert.deepEqual(r.before, { av1: false, vp9: false, h264: true });
+});
+
+test('video-codec: the device fails to decode the video: all codecs are allowed again', async () => {
+   const { after, answers, listeners, store } = await run({ hardware: ['vp9', 'h264'] });
+   assert.equal(after.av1, false);
+
+   const loaded = [];
+   const player = { getVideoData: () => ({ video_id: 'test' }), loadVideoById: (...args) => loaded.push(args) };
+   const failWith = code => listeners.error({ target: { localName: 'video', error: { code }, currentTime: 7, closest: () => player } });
+
+   failWith(2); // the network
+   assert.equal(answers().av1, false);
+
+   failWith(3);
+   failWith(3); // the player is not restarted twice
+   await new Promise(resolve => setTimeout(resolve, 10));
+   assert.equal(answers().av1, true);
+   assert.deepEqual(loaded, [['test', 7]]);
+
+   // remembered for the next pages, not forever
+   const DAY = 24 * 60 * 60 * 1000;
+   const failed = Number(store['nova-video-codec-failed']);
+   assert.equal((await run({ hardware: ['vp9', 'h264'], failed })).after.av1, true);
+   assert.equal((await run({ hardware: ['vp9', 'h264'], failed: failed - 8 * DAY })).after.av1, false);
 });

@@ -102,83 +102,43 @@ window.nova_plugins.push({
 
          case 'watch':
             NOVA.waitSelector('#page-manager #playlist .index-message-wrapper:not([hidden])', { destroy_after_page_leaving: true })
-               .then(el => {
-                  let tries = 0;
-                  const waitPlaylist = setInterval(() => {
-                     // the list never fills in (a hidden or deleted video): give up after 1 min
-                     if (++tries > 30) return clearInterval(waitPlaylist);
+               .then(async el => {
+                  // a video without a playlist: give up after 1 min
+                  if (!await NOVA.waitUntil(() => NOVA.playlist.getData(), 500, 60).catch(() => { })) return;
 
+                  const
+                     leaving = new AbortController(),
+                     update = () => {
+                        if (duration = getPlaylistDuration()) insertToHTML({ 'container': el, 'text': duration });
+                     };
+
+                  // the plugin starts again on the next page
+                  document.addEventListener('yt-navigate-start', () => leaving.abort(), { once: true });
+                  // "capture": the event of the video does not bubble, and the video may not be there yet
+                  document.addEventListener('ratechange', update, { capture: true, signal: leaving.signal });
+                  // also another order of the playlist: "done" and "left" depend on it
+                  document.addEventListener('yt-playlist-data-updated', update, { signal: leaving.signal });
+                  update();
+
+                  function getPlaylistDuration() {
                      const
-                        playlistLength = movie_player.getPlaylist()?.length, // || document.body.querySelector('ytd-player')?.player_?.getPlaylist()?.length,
-                        playlistList = document.body.querySelector('yt-playlist-manager')?.currentPlaylistData_?.contents
-                           .filter(e => e.playlistPanelVideoRenderer?.lengthText?.simpleText)
-                           .map(e => NOVA.formatTime.hmsToSec(e.playlistPanelVideoRenderer.lengthText.simpleText));
+                        videos = NOVA.playlist.getData()?.contents
+                           .map(item => item.playlistPanelVideoRenderer)
+                           .filter(Boolean) || [],
+                        // without the length: a live stream, a premiere
+                        lengths = videos.map(item => NOVA.formatTime.hmsToSec(item.lengthText?.simpleText || '') || 0),
+                        currentIdx = Math.max(0, videos.findIndex(item => item.selected)),
+                        sumArr = arr => arr.reduce((acc, time) => acc + time, 0),
+                        total = sumArr(lengths);
 
-                     console.assert(playlistList?.length === playlistLength, 'playlist loading:', playlistList?.length + '/' + playlistLength);
+                     if (!total) return;
 
-                     if (playlistLength && (playlistList?.length === playlistLength)) {
-                        clearInterval(waitPlaylist);
+                     const part = {
+                        'done': lengths.slice(0, currentIdx),
+                        'left': lengths.slice(currentIdx),
+                     }[user_settings.playlist_duration_progress_type] || lengths;
 
-                        // Solution 1 (API)
-                        if (duration = getPlaylistDuration(playlistList)) {
-                           insertToHTML({ 'container': el, 'text': duration });
-
-                           // update on rate change
-                           NOVA.waitSelector('#movie_player video', { destroy_after_page_leaving: true })
-                              .then(video => {
-                                 video.addEventListener('ratechange', () => {
-                                    insertToHTML({ 'container': el, 'text': getPlaylistDuration(playlistList) });
-                                 });
-                              });
-                        }
-                        // Solution 2 (HTML). This method ignores progress
-                        // this method ignores progress
-                        else if (!user_settings.playlist_duration_progress_type) {
-                           getPlaylistDurationFromThumbnails('#playlist #playlist-items #unplayableText[hidden]')
-                              ?.then(duration => insertToHTML({ 'container': el, 'text': duration }));
-                        }
-                     }
-                  }, 2000); // 2s
-
-                  // Warning! don't use "NOVA.waitUntil" below. Incorrect update of current currentIdx
-                  // const playlistList = await NOVA.waitUntil(() => {
-                  //    const
-                  //       playlistLength = movie_player.getPlaylist()?.length, // || document.body.querySelector('ytd-player')?.player_?.getPlaylist()?.length,
-                  //       playlistList = document.body.querySelector('yt-playlist-manager')?.currentPlaylistData_?.contents
-                  //          .filter(e => e.playlistPanelVideoRenderer?.lengthText?.simpleText)
-                  //          .map(e => NOVA.formatTime.hmsToSec(e.playlistPanelVideoRenderer.lengthText.simpleText));
-
-                  //    console.assert(playlistList?.length === playlistLength, 'playlist loading:', playlistList?.length + '/' + playlistLength);
-
-                  //    if (playlistList?.length === playlistLength) {
-                  //       return playlistList;
-                  //    }
-                  // }, 2000); // 2sec
-
-                  function getPlaylistDuration(total_list) {
-                     const currentIdx = movie_player.getPlaylistIndex();// || playlistList?.findIndex(c => c.playlistPanelVideoRenderer.selected);
-
-                     let elapsedList = [...total_list];
-                     // if (window.nova_playlistReversed) playlistDuration = playlistDuration.reverse();
-
-                     switch (user_settings.playlist_duration_progress_type) {
-                        case 'done':
-                           elapsedList.splice(currentIdx);
-                           // console.debug('done vids_list.length:', vids_list.length);
-                           break;
-
-                        case 'left':
-                           elapsedList.splice(0, currentIdx);
-                           // console.debug('left vids_list.length:', vids_list.length);
-                           break;
-
-                        // case 'total': // skiping
-                     }
-                     const sumArr = arr => arr.reduce((acc, time) => acc + +time, 0);
-                     return outFormat(
-                        sumArr(elapsedList),
-                        user_settings.playlist_duration_percentage ? sumArr(total_list) : false
-                     );
+                     return outFormat(sumArr(part), user_settings.playlist_duration_percentage ? total : false);
                   }
                });
             break;
@@ -233,11 +193,13 @@ window.nova_plugins.push({
 
       function outFormat(duration = 0, total) {
          // console.debug('outFormat', ...arguments);
+         // "videoElement" is set when the video is loaded
+         const playbackRate = (NOVA.videoElement || document.body.querySelector('#movie_player video'))?.playbackRate;
          let outArr = [
             // time
             NOVA.formatTime.HMS.digit(
-               (NOVA.currentPage == 'watch' && NOVA.videoElement?.playbackRate)
-                  ? (duration / NOVA.videoElement.playbackRate)
+               (NOVA.currentPage == 'watch' && playbackRate)
+                  ? (duration / playbackRate)
                   : duration
             )
          ];

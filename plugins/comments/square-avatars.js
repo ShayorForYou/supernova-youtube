@@ -50,6 +50,8 @@ window.nova_plugins.push({
             '.ytp-title-channel-logo',
             '#player .ytp-title-channel',
             'ytm-profile-icon',
+            'ytm-app :is(.ytProfileIconImage, .ytSpecAvatarShapeHost, .ytSpecAvatarShapeImage)', // mobile
+            'ytm-app :is(.rounded-thumbnail, .video-thumbnail-container-compact-rounded)',
             '.ytd-page-manager[video-id]',
             // after 10.27.22
             'a.ytd-thumbnail',

@@ -16,7 +16,7 @@ window.nova_plugins.push({
    // 'title:de': '',
    // 'title:pl': '',
    // 'title:ua': '',
-   run_on_pages: 'results, channel, playlist, watch, embed',
+   run_on_pages: 'results, channel, playlist, watch, embed, -mobile',
    section: 'other',
    // desc: 'use「Ctrl+C」',
    _runtime: user_settings => {

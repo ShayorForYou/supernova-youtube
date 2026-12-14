@@ -1,4 +1,3 @@
-/* global movie_player -- globals of the YouTube page */
 // for test:
 // https://www.youtube.com/watch?v=9JzmYISeRMA&list=OLAK5uy_kDx6ubTnuS4mYHCPyyX1NpXyCtoQN08M4
 // https://www.youtube.com/watch?v=Y07--9_sLpA&list=OLAK5uy_nMilHFKO3dZsuNgVWmEKDZirwXRXMl9yM - hidden playlist
@@ -26,9 +25,6 @@ window.nova_plugins.push({
    section: 'playlist',
    // desc: '',
    _runtime: user_settings => {
-      let manager;
-
-
       // alt1 - https://greasyfork.org/en/scripts/415542-youtube-prevent-playlist-autoplay
       // alt2 - https://greasyfork.org/en/scripts/375429-youtube-disable-playlist-autoplay
       // alt3 - https://greasyfork.org/en/scripts/481929-youtube-playlist-autoplay-button
@@ -40,7 +36,7 @@ window.nova_plugins.push({
          SELECTOR_ID = 'nova-playlist-autoplay-btn', // .switcher
          SELECTOR = '#' + SELECTOR_ID; // for css
 
-      let sesionAutoplayState = user_settings.playlist_autoplay;
+      let isAutoplay = !['false', false].includes(user_settings.playlist_autoplay); // "play" is the default
 
       // init autoplayCheckbox style
       NOVA.css.push(
@@ -91,85 +87,41 @@ window.nova_plugins.push({
             opacity: .3;
          }`);
 
-      NOVA.runOnPageLoad(() => {
-         // if (window.nova_playlistReversed) return; // conflict with plugin [playlist-reverse]
-         if (NOVA.currentPage == 'watch' && location.search.includes('list=')) {
-            // if (!NOVA.queryURL.has('list')/* || !movie_player?.getPlaylistId()*/) return;
-            insertButton();
-         }
+      const checkbox = document.createElement('input');
+      checkbox.id = SELECTOR_ID;
+      checkbox.type = 'checkbox';
+      checkbox.addEventListener('change', () => {
+         isAutoplay = checkbox.checked;
+         const manager = NOVA.playlist.getManager();
+         if (manager) manager.canAutoAdvance_ = isAutoplay;
+         setAutoplay();
       });
+      setAutoplay();
+      NOVA.playlist.addButton(checkbox, true);
 
-      function insertButton() {
-         NOVA.waitSelector('.ytd-page-manager[video-id]:not([hidden]) ytd-playlist-panel-renderer:not([collapsed]) #playlist-action-menu .top-level-buttons:not([hidden]), #secondary #playlist #playlist-action-menu #top-level-buttons-computed', { destroy_after_page_leaving: true })
-            .then(el => insertrCheckbox(el));
+      // YouTube turns the autoplay on again when the page changes
+      document.addEventListener('yt-page-data-updated', setAutoplay);
+      document.addEventListener('yt-playlist-data-updated', () => queueMicrotask(setAutoplay));
 
-         function insertrCheckbox(container = required()) {
-            if (!(container instanceof HTMLElement)) {
-               console.error('Container is not an HTMLElement:', container);
-               return;
-            }
+      // Only turns it off: YouTube itself turns it off too (while the page changes, by the sleep timer)
+      function setAutoplay() {
+         const manager = NOVA.playlist.getManager();
+         if (manager && (!isAutoplay || isBeforeHiddenVideos(manager))) manager.canAutoAdvance_ = false;
 
-            document.getElementById(SELECTOR_ID)?.remove(); // clear old
+         checkbox.checked = isAutoplay;
+         checkbox.title = `Playlist Autoplay is ${isAutoplay ? 'ON' : 'OFF'}`;
+         checkbox.setAttribute('aria-label', 'Playlist autoplay');
+      }
 
-            const autoplayCheckbox = document.createElement('input');
-            autoplayCheckbox.id = SELECTOR_ID;
-            autoplayCheckbox.type = 'checkbox';
-            autoplayCheckbox.title = 'Playlist toggle autoplay';
-            autoplayCheckbox.addEventListener('change', ({ target }) => {
-               sesionAutoplayState = target.checked;
-               setAssociatedAutoplay();
-            });
-            container.append(autoplayCheckbox);
-
-            autoplayCheckbox.checked = sesionAutoplayState; // set default state
-            setAssociatedAutoplay();
-
-            function setAssociatedAutoplay() {
-               // get playlist manager
-               if (manager = document.body.querySelector('yt-playlist-manager')) {
-                  manager.interceptedForAutoplay = true;
-                  manager.canAutoAdvance_ = autoplayCheckbox.checked;
-                  // let currentExpected = true
-                  // manager.onYtNavigateStart_ = function () { this.canAutoAdvance_ = currentExpected = false }
-                  // manager.onYtNavigateFinish_ = function () { currentExpected = true; this.canAutoAdvance_ = autoplayCheckbox.checked ? currentExpected : false }
-                  // checkbox update state
-                  autoplayCheckbox.checked = manager?.canAutoAdvance_;
-                  autoplayCheckbox.title = `Playlist Autoplay is ${manager?.canAutoAdvance_ ? 'ON' : 'OFF'}`;
-
-                  if (autoplayCheckbox.checked) checkHiddenVideo();
-               }
-               else console.error('Error playlist-autoplay. Playlist manager:', manager);
-
-               // fix (issue #52 of the original project)
-               async function checkHiddenVideo() {
-                  const watchManager = document.body.querySelector('.ytd-page-manager[video-id]');
-                  let playlistItems;
-
-                  await NOVA.waitUntil(() => (playlistItems = getPlaylistContents(watchManager)) && playlistItems.length, 1000); // 1 sec
-
-                  const
-                     currentIdx = movie_player.getPlaylistIndex(),
-                     lastAvailableIdx = playlistItems.findIndex(i => i.hasOwnProperty('messageRenderer')) - 1;
-
-                  // console.debug(currentIdx, lastAvailableIdx)
-
-                  if (currentIdx === lastAvailableIdx) {
-                     // ex: https://www.youtube.com/watch?v=-whp15J2n_M&list=FLsWT--HCC3qCRRPDqDCCGKA
-                     manager.canAutoAdvance_ = false;
-                     alert('Supernova [playlist-toggle-autoplay]:\nPlaylist has hide video. Playlist autoplay disabled');
-                     autoplayCheckbox.checked = false;
-                  }
-
-                  function getPlaylistContents(manager) {
-                     return (
-                        manager?.data?.contents?.twoColumnWatchNextResults?.playlist?.playlist?.contents ||
-                        manager?.data?.playlist?.playlist?.contents
-                     );
-                  }
-               }
-            }
-
-         }
+      // fix (issue #52 of the original project): after the last available video the playback goes to the hidden ones
+      // ex: https://www.youtube.com/watch?v=-whp15J2n_M&list=FLsWT--HCC3qCRRPDqDCCGKA
+      function isBeforeHiddenVideos(manager) {
+         const
+            contents = NOVA.playlist.getData()?.contents || [],
+            currentIdx = contents.findIndex(item => item.playlistPanelVideoRenderer?.selected);
+         return currentIdx > -1
+            && contents[currentIdx + 1]?.hasOwnProperty('messageRenderer')
+            && !manager.playlistComponent?.loopOn;
       }
 
    },

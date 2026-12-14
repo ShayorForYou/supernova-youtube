@@ -53,6 +53,7 @@ Everything on one page, with search and a note on what each tweak does.
 - Resume videos where you stopped
 - Player that stays in view while you scroll
 - Block videos by title or channel
+- Play playlists in reverse
 - Screenshot, loop and picture-in-picture buttons
 
 ## Good to know

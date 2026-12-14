@@ -69,6 +69,14 @@ window.nova_plugins.push({
       }
 
       // Solution 1 (HTML5). page update event
+      // the mobile site adds thumbnails without the events below
+      if (NOVA.isMobile) {
+         NOVA.watchElements({
+            selectors: 'a:not([href*="/shorts/"]) img.video-thumbnail-img[src]:not([src*="_live.jpg"])',
+            attr_mark: ATTR_MARK,
+            callback: passImg,
+         });
+      }
       NOVA.onPageScroll(patchThumb);
 
       document.addEventListener('visibilitychange', () => !document.hidden && patchThumb());
@@ -216,7 +224,8 @@ window.nova_plugins.push({
          //    return url.replace(re, (user_settings.thumbs_clear_preview_timestamp || 'hq2') + '.jpg');
          // }
          // https://i.ytimg.com/vi/ir6nk2zrMG0/sddefault.jpg
-         re = /(\w{2}default|hq\d+)./i;
+         // https://i.ytimg.com/vi/ir6nk2zrMG0/hqdefault_custom_1.jpg - one of the covers the author tests
+         re = /(\w{2}default|hq\d+)(_custom_\d+)?\./i;
          if (re.test(url)) { // for mobile and pc
             return url.replace(re, (user_settings.thumbs_clear_preview_timestamp || 'hq2') + '.');
          }

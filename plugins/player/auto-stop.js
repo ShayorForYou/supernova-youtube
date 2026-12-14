@@ -163,7 +163,7 @@ window.nova_plugins.push({
          document.addEventListener('click', evt => {
             if (evt.isTrusted
                // Solution 1 (Universal), click is inside the player
-               && evt.target.closest('#movie_player') // movie_player.contains(document.activeElement)
+               && evt.target.closest(NOVA.PLAYER_AREA) // movie_player.contains(document.activeElement)
                // Solution 2. Click from some elements
                // && ['button[class*="play-button"]',
                //    '.ytp-cued-thumbnail-overlay-image',

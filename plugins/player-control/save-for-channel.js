@@ -17,7 +17,7 @@ window.nova_plugins.push({
    // 'title:de': 'Speichern Sie für einen bestimmten Kanal',
    'title:pl': 'Zapisz dla określonego kanału',
    // 'title:ua': 'Зберегти для конкретного каналу',
-   run_on_pages: 'watch, embed',
+   run_on_pages: 'watch, embed, -mobile',
    section: 'player-control',
    // desc: '',
    _runtime: user_settings => {

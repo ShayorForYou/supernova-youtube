@@ -89,11 +89,11 @@ window.nova_plugins.push({
 
       if (NOVA.channelTab) return;
 
-      if (user_settings.channel_default_tab_mode == 'redirect') {
+      if (NOVA.isMobile || user_settings.channel_default_tab_mode == 'redirect') { // mobile: other tabs, without roles
 
          switch (user_settings.channel_default_tab_thumbs_sort) {
             case 'popular':
-               location.assign(`${location.protocol}//${location.hostname}/${location.pathname}/${user_settings.channel_default_tab}?SRT=P`);
+               location.assign(`${location.origin}${location.pathname}/${user_settings.channel_default_tab}?SRT=P`);
                return;
 
             // case 'newest':

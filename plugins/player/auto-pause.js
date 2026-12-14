@@ -61,6 +61,15 @@ window.nova_plugins.push({
          return;
       }
 
+      // Mobile: the video element appears only when the playback starts. If it was started by a tap on the player, it goes on
+      let startedByUser = false;
+      if (NOVA.isMobile) {
+         document.addEventListener('click', evt => {
+            if (evt.isTrusted && evt.target.closest(NOVA.PLAYER_AREA)) startedByUser = true;
+         }, { capture: true });
+         document.addEventListener('yt-navigate-start', () => startedByUser = false);
+      }
+
       // Solution 1
       NOVA.waitSelector('#movie_player video')
          .then(video => {
@@ -94,7 +103,7 @@ window.nova_plugins.push({
             const backupFn = HTMLVideoElement.prototype.play;
             let isPlayRestored;
             // patch fn
-            HTMLVideoElement.prototype.play = pauseVideo;
+            if (!startedByUser) HTMLVideoElement.prototype.play = pauseVideo;
             // restore fn
             document.addEventListener('keyup', evt => {
                if (NOVA.currentPage != 'watch' && NOVA.currentPage != 'embed') return;
@@ -120,7 +129,7 @@ window.nova_plugins.push({
                if (evt.isTrusted
                   // Solution 1. Universal, click is inside the player
                   && !evt.target.closest('.ytp-right-controls') // like click on theater button
-                  && evt.target.closest('#movie_player') // movie_player.contains(document.activeElement)
+                  && evt.target.closest(NOVA.PLAYER_AREA) // movie_player.contains(document.activeElement)
                   // Solution 2. Click from some elements
                   // && ['button[class*="play-button"]',
                   //    '.ytp-cued-thumbnail-overlay-image',
@@ -132,6 +141,7 @@ window.nova_plugins.push({
             }, { capture: true });
 
             function pauseVideo() {
+               if (startedByUser) return;
                // movie_player.stopVideo(); // unsuccessful part of the code responsible for the experiment of adding stopPlayer
                movie_player.pauseVideo(); // set stop state play-button
                this.paused || this.pause(); // alt just in case

@@ -45,7 +45,8 @@ window.nova_plugins.push({
             'a.ytLockupMetadataViewModelTitle > span', // markup of 2025
             // 'ytm-media-item a > [class$="media-item-headline"]', // mobile /subscriptions
             // 'ytm-rich-item-renderer a > [class$="media-item-headline"]', // mobile /channel
-            'a > [class*="media-item-headline"]', // mobile
+            'a > [class*="media-item-headline"] > span', // mobile. The inner element: the site updates it
+            '.YtmCompactMediaItemHeadline > span', // mobile /channel
             // for title in watch page
             // 'h2.slim-video-information-title', // mobile
             // 'ytd-watch-metadata #title h1' // watch
@@ -67,7 +68,10 @@ window.nova_plugins.push({
       NOVA.css.push({
          'text-transform': 'uppercase',
          // color: '#8A2BE2', // indicator
-      }, VIDEO_TITLE_SELECTOR.map(e => `${e}[${ATTR_MARK}]::first-letter`), 'important');
+      }, [
+         ...VIDEO_TITLE_SELECTOR.map(e => `${e}[${ATTR_MARK}]::first-letter`),
+         `:is(h3, h4):has(> [${ATTR_MARK}])::first-letter`, // mobile: an inline "span" has no first letter
+      ], 'important');
 
       NOVA.watchElements({
          selectors: VIDEO_TITLE_SELECTOR,

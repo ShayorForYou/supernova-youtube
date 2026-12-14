@@ -89,7 +89,7 @@ window.nova_plugins.push({
       NOVA.waitSelector('video')
          .then(video => {
             // Solution 3. on start playing
-            video.addEventListener('playing', () => {
+            const onPlaying = () => {
                // Pause this if another tab is playing
                if (localStorage.hasOwnProperty(storeName) && localStorage.getItem(storeName) !== instanceID // other tab active
                   && !document.pictureInPictureElement
@@ -101,7 +101,9 @@ window.nova_plugins.push({
                else {
                   localStorage.setItem(storeName, instanceID); // Mark this tab as active playing
                }
-            });
+            };
+            video.addEventListener('playing', onPlaying);
+            if (!video.paused) onPlaying(); // the video was started before the plugin
 
             // Remove mark if the video stops playing
             ['pause', /*'suspend',*/ 'ended'].forEach(evt => video.addEventListener(evt, removeStorage)); // BUG - "suspend" in Google Drive
