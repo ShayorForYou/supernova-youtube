@@ -100,6 +100,7 @@ window.nova_plugins.push({
                   user_settings.video_quality = document.fullscreenElement
                      ? user_settings.video_quality_for_fullscreen
                      : selectedQualityBackup;
+                  if (NOVA.audioOnly) return;
                   movie_player.setPlaybackQualityRange(user_settings.video_quality, user_settings.video_quality);
                });
             }
@@ -108,6 +109,7 @@ window.nova_plugins.push({
 
       const qualityManager = {
          async setQuality(state = required()) {
+            if (NOVA.audioOnly) return; // the picture is hidden, see the plugin "audio-only"
             if (!PlayerState.qualityToSet) return console.error('qualityToSet unavailable', PlayerState.qualityToSet);
             // console.debug('playerState', NOVA.getPlayerState.playback(state));
 

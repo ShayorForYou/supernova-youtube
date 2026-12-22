@@ -338,6 +338,38 @@ test('a new release on GitHub: a dot on YouTube, a chip in the settings, one req
    await youtube.close();
 });
 
+test('what is new is marked after an update until it is seen, not after an install', async () => {
+   const page = await browser.context.newPage(), log = watchPage(page);
+   const chip = page.locator('#news_chip'), items = page.locator('#plugins li.item:visible');
+   const open = async () => {
+      await page.goto(browser.optionsUrl);
+      await page.waitForSelector('body:not(.preload)');
+   };
+   await open();
+   assert.equal(await chip.isVisible(), false, 'installed now');
+
+   await browser.worker.evaluate(() => chrome.storage.local.remove('fresh_install')); // as an update does
+   await page.evaluate(() => localStorage.removeItem('nova-news-seen'));
+   await open();
+   const all = await items.count(), tags = await page.locator('.info > em').count();
+   assert.ok(tags > 0 && tags < all);
+
+   await chip.locator('a').click();
+   assert.equal(await items.count(), tags);
+   await page.locator('input[type=search]').fill('sort'); // looks in all plugins
+   assert.ok(await page.locator('#plugins li.item:not([data-news]):visible').count() > 0);
+   await page.locator('#search_clear').click();
+   assert.equal(await items.count(), all);
+
+   await chip.locator('button').click();
+   assert.equal(await chip.isVisible(), false);
+   assert.equal(await page.locator('.info > em').count(), 0);
+   await open();
+   assert.equal(await chip.isVisible(), false);
+   assert.deepEqual(log.errors, []);
+   await page.close();
+});
+
 test('settings over the limit of the synced storage are kept locally', async () => {
    const big = { [ENABLED]: true, blocklist: 'x'.repeat(20_000) };
 
@@ -410,6 +442,77 @@ test('the reverse playlist order changes only the playlist, and its button can b
    await page.close();
 });
 
+test('the playlist is sorted from the menu: by the page without a key, by the API with it, and the choice is kept', async () => {
+   const day = { a: '03', b: '01', c: '04', d: '02' };
+   let requests = 0;
+   await browser.context.route('https://www.googleapis.com/youtube/v3/videos**', route => {
+      requests++;
+      return route.fulfill({
+         headers: { 'access-control-allow-origin': '*' },
+         json: { items: Object.entries(day).map(([id, day]) => ({ id, snippet: { publishedAt: `2020-01-${day}T00:00:00Z` } })) },
+      });
+   });
+   const
+      page = await browser.context.newPage(), log = watchPage(page),
+      settings = { 'playlist-reverse': true, 'playlist-sort': true },
+      order = async () => (await playlistState(page)).order,
+      pressed = name => page.locator(`#nova-playlist-${name}-btn`).getAttribute('aria-pressed'),
+      open = async url => {
+         await page.goto(url);
+         await page.waitForFunction(() => window.nova_plugins?.find(plugin => plugin.id == 'playlist-sort')?.was_init);
+         await addPlaylist(page);
+         await page.locator('#nova-playlist-sort-btn').waitFor({ state: 'attached' });
+      },
+      choose = async label => {
+         await page.locator('#nova-playlist-sort-btn').dispatchEvent('click');
+         await page.locator('#nova-playlist-sort-menu button', { hasText: label }).click();
+         await page.waitForFunction(() => document.querySelector('#nova-playlist-sort-btn').ariaBusy == 'false');
+      };
+
+   // a video without a playlist
+   await browser.setSettings(settings);
+   await page.goto('https://www.youtube.com/watch?v=b');
+   await page.waitForFunction(() => window.nova_plugins?.find(plugin => plugin.id == 'playlist-sort')?.was_init);
+
+   await open('https://www.youtube.com/watch?v=b&list=PLtest');
+   await page.waitForTimeout(300);
+   assert.equal(await page.evaluate(() => window.playlistSetCount), undefined, 'not touched until an order is chosen');
+
+   await choose('Title A to Z');
+   assert.deepEqual(await playlistState(page), { order: 'd,b,a,c,message', index: [1, 1], next: ['a,a,d', 'd,d,'] });
+   await choose('Title Z to A');
+   assert.equal(await order(), 'c,a,b,d,message');
+   await choose('Shortest first');
+   assert.equal(await order(), 'c,b,d,a,message');
+   await choose('Longest first');
+   assert.equal(await order(), 'a,d,b,c,message');
+
+   await page.locator('#nova-playlist-reverse-btn').dispatchEvent('click');
+   assert.equal(await order(), 'd,c,b,a,message');
+   assert.deepEqual([await pressed('reverse'), await pressed('sort')], ['true', 'false']);
+
+   await choose('Newest first'); // no key: a message, nothing changes
+   assert.equal(await order(), 'd,c,b,a,message');
+   assert.equal(requests, 0);
+
+   await browser.setSettings({ ...settings, 'user-api-key': 'AIzaSyTest' });
+   await open('https://www.youtube.com/watch?v=b&list=PLtest');
+   await choose('Newest first');
+   assert.equal(await order(), 'c,a,d,b,message');
+   await choose('Oldest first');
+   assert.equal(await order(), 'b,d,a,c,message');
+   assert.equal(requests, 1);
+
+   await open('https://www.youtube.com/watch?v=b&list=PLtest');
+   await page.waitForFunction(() => document.querySelector('yt-playlist-manager').getPlaylistData().contents[0].playlistPanelVideoRenderer.videoId == 'b');
+   assert.equal(requests, 1, 'the dates are saved');
+
+   await choose('Playlist order');
+   assert.equal(await order(), 'a,b,c,d,message');
+   assert.deepEqual(log.errors.filter(({ text }) => /UNCAUGHT|PLUGIN|playlist-sort/.test(text)), []);
+   await page.close();
+});
+
 test('a playlist is not touched while the reverse order is off, and its autoplay can be turned off', async () => {
    await browser.setSettings({ 'playlist-reverse': true, 'playlist-toggle-autoplay': true, playlist_autoplay: false });
    const page = await browser.context.newPage();
@@ -431,7 +534,7 @@ test('a playlist is not touched while the reverse order is off, and its autoplay
 function addPlaylist(page) {
    return page.evaluate(() => {
       const
-         video = videoId => ({ playlistPanelVideoRenderer: { videoId } }),
+         video = (videoId, title, length) => ({ playlistPanelVideoRenderer: { videoId, title: { simpleText: title }, lengthText: { simpleText: length } } }),
          endpoint = videoId => ({ watchEndpoint: { videoId } }),
          watch = document.createElement('ytd-watch-flexy'),
          manager = document.createElement('yt-playlist-manager'),
@@ -442,7 +545,10 @@ function addPlaylist(page) {
 
       let playlist = {
          playlistId: 'PLtest',
-         contents: [video('a'), video('b'), video('c'), video('d'), { messageRenderer: {} }],
+         contents: [
+            video('a', 'Part 10', '1:00:00'), video('b', 'Part 2', '9:59'), video('c', 'zebra', '0:30'), video('d', 'Alpha', '10:00'),
+            { messageRenderer: {} },
+         ],
          totalVideos: 4, currentIndex: 1, localCurrentIndex: 1,
       };
       manager.getPlaylistData = () => playlist;

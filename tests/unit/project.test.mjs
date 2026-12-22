@@ -193,3 +193,10 @@ test('locales are valid and have the messages the manifest needs', async () => {
       }
    }
 });
+
+test('"What\'s new" of the settings page names plugins that exist', async () => {
+   const [list] = (await readText('js/optionsBilder.js')).match(/const NEWS = \{[\s\S]*?\n\};/);
+   const news = vm.runInNewContext(`${list}\nNEWS;`);
+   const ids = pluginsMeta(await Promise.all(plugins.map(async file => ({ file, src: await readText('plugins/' + file) })))).map(plugin => plugin.id);
+   for (const id of [...Object.keys(news.added), ...Object.keys(news.changed)]) assert.ok(ids.includes(id), id);
+});

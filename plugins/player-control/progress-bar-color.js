@@ -36,8 +36,14 @@ window.nova_plugins.push({
             /* a plain fill: without the gradient of YouTube (its pink end) */
             background-image: none !important;
          }
-         .html5-video-player .ytp-scrubber-button {
+         .html5-video-player .ytp-scrubber-button,
+         /* the bubble "+5" while the arrow keys are used: it has its own gradient */
+         .html5-video-player .ytp-unified-seek-wrapper {
             background: var(--nova-bar-color) !important;
+         }
+         /* readable on a light color too */
+         .html5-video-player .ytp-unified-seek-text {
+            text-shadow: 0 0 2px rgba(0, 0, 0, .7);
          }`;
 
       if (user_settings.player_progress_bar_volume) {

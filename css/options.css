@@ -513,7 +513,7 @@ input[type=checkbox]:checked::after {
 }
 
 /* a new release: next to the name (js/optionsBilder-extension.js) */
-.brand:has(+ .update:not([hidden])) {
+.brand:has(~ .update:not([hidden])) {
    margin-right: -10px;
 }
 
@@ -582,7 +582,7 @@ input[type=checkbox]:checked::after {
 
 /* the popup: room for the tabs in the same line */
 @media (max-width: 640px) {
-   .brand:has(+ .update:not([hidden])) small {
+   .brand:has(~ .update:not([hidden])) small {
       display: none;
    }
 }
@@ -1017,6 +1017,41 @@ input[type=search]:placeholder-shown + #search_clear {
    vertical-align: 1px;
 }
 
+/* new or changed in this version */
+.info > em {
+   display: inline-block;
+   margin-left: 6px;
+   padding: 0 5px;
+   border-radius: 3px;
+   background-color: color-mix(in srgb, var(--accent) 14%, transparent);
+   color: var(--accent);
+   font: 600 9px/1.7 var(--mono);
+   letter-spacing: .06em;
+   text-transform: uppercase;
+   vertical-align: 1px;
+}
+
+.news_note {
+   display: none;
+   margin: 2px 0 0;
+   color: var(--muted);
+   font-size: 12px;
+}
+
+/* "What's new" is open */
+body.news .news_note {
+   display: block;
+}
+
+body.news .news_note ~ .desc {
+   display: none;
+}
+
+/* a new release is more important */
+.update:not([hidden]) ~ .update {
+   display: none;
+}
+
 /* needs the API key */
 .info > b {
    display: inline-block;
@@ -1118,7 +1153,8 @@ input[type=search]:placeholder-shown + #search_clear {
    bottom: calc(100% + 6px);
 }
 
-body.details :is(.desc, .hint) {
+body.details :is(.desc, .hint),
+body .hint.hint_choices {
    position: static;
    display: block;
    width: auto;
@@ -1136,6 +1172,29 @@ body.details :is(.desc, .hint) {
 
 body.details .hint {
    font-size: 11px;
+}
+
+/* what each choice of a list means: under the list, a line for each */
+body .hint.hint_choices {
+   display: grid;
+   gap: 4px;
+   margin-top: 4px;
+   font-size: 12px;
+}
+
+.hint_choices b {
+   color: var(--text);
+   font-weight: 500;
+}
+
+.item > ul > li:has(.hint_choices) {
+   display: block;
+}
+
+.item > ul > li:has(.hint_choices) > select {
+   width: 100%;
+   max-width: none;
+   margin-top: 8px;
 }
 
 /* ---------- tab: other ---------- */
@@ -1230,7 +1289,7 @@ body.details .hint {
 /* no pointer: a note on hover would stay after a tap. "Details" shows them */
 @media (hover: none) {
    [tooltip]:not([tooltip=""])::after,
-   body:not(.details) :is(.desc, .hint),
+   body:not(.details) :is(.desc, .hint:not(.hint_choices)),
    .search_box > kbd {
       display: none;
    }
@@ -1267,11 +1326,11 @@ body.details .hint {
       padding: 8px 0 6px;
    }
 
-   .brand:not(:has(+ .update:not([hidden]))) {
+   .brand:not(:has(~ .update:not([hidden]))) {
       flex: 0 0 100%;
    }
 
-   .brand:has(+ .update:not([hidden])) {
+   .brand:has(~ .update:not([hidden])) {
       margin-right: 10px;
    }
 
@@ -1424,7 +1483,7 @@ body.details .hint {
       padding: 10px 4px;
    }
 
-   .info > :is(b, i) {
+   .info > :is(b, i, em) {
       font-size: 10px;
    }
 

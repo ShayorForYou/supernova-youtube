@@ -53,7 +53,8 @@ Everything on one page, with search and a note on what each tweak does.
 - Resume videos where you stopped
 - Player that stays in view while you scroll
 - Block videos by title or channel
-- Play playlists in reverse
+- Sort playlists by date, views, length, title or channel, or play them in reverse
+- Listen only: hide the picture to save battery and data
 - Screenshot, loop and picture-in-picture buttons
 
 ## Good to know
@@ -98,6 +99,12 @@ To update, replace the contents of the folder with the new release and press the
 YouTube sends most videos in AV1 or VP9. Many computers can only play those on the processor. Lighter playback picks a format your video card can play, usually H.264, and changes nothing if your card already plays them all.
 
 Measured with a 1080p60 video in Brave, on a laptop with an Intel i5-6300U: processor load went from 189% to 59% of one core, dropped frames from 701 to 7. Your result depends on your device.
+
+| Video format | Choose it if |
+| --- | --- |
+| **Automatic** | You are not sure. It checks your computer and skips only what is hard for it |
+| **Skip AV1** | Videos stutter, the computer gets hot or the fan is loud. 4K still works |
+| **Only H.264** | Skip AV1 did not help, or the computer is old. Up to 1080p, uses more internet |
 
 H.264 goes up to 1080p. The automatic mode keeps VP9 if you chose more than 1080p in **Video quality**, or if you do not use that plugin and your screen is sharper than 1080p. If 1440p or 4K is missing from the menu, turn Lighter playback off.
 

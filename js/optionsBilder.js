@@ -6,6 +6,21 @@ console.debug('init optionsBilder.js');
 
 window.nova_plugins ||= []; // the extension creates it before (see js/optionsBilder-extension.js)
 
+// "What's new" of the settings page. Before a release with changes: another id and other lists. Empty lists show nothing
+const NEWS = {
+   id: 'playlist-sort',
+   added: {
+      'playlist-sort': 'Play a playlist by date, views, length, title or channel',
+      'audio-only': 'Keep the sound and hide the picture: saves battery and data',
+      'extra-hotkeys': 'Keys for picture in picture, copying a link at the current moment and like',
+   },
+   changed: {
+      'video-codec': 'Every choice now says when to pick it',
+      'player-hide-elements': 'Hiding the ambient glow works again',
+      'player-progress-bar-color': 'Also colors the +5 bubble of the arrow keys',
+   },
+};
+
 const Opt = {
    // DEBUG: true,
 
@@ -125,6 +140,18 @@ const Opt = {
                      const badge = document.createElement('i');
                      badge.textContent = 'Desktop';
                      info.append(badge);
+                  }
+
+                  const news = this.news && (NEWS.added[plugin.id] || NEWS.changed[plugin.id]);
+                  if (news) {
+                     li.dataset.news = '';
+                     const
+                        tag = document.createElement('em'),
+                        note = document.createElement('p');
+                     tag.textContent = NEWS.added[plugin.id] ? 'New' : 'Updated';
+                     note.className = 'news_note';
+                     note.textContent = news;
+                     info.append(tag, note);
                   }
 
                   const input = document.createElement('input');
@@ -302,7 +329,17 @@ const Opt = {
                            const hintEl = document.createElement('small');
                            hintEl.className = 'hint';
                            hintEl.id = name + '--hint';
-                           hintEl.textContent = hint;
+                           // "Choice: explanation", a line for each choice: seen while choosing, not only on hover
+                           if (hint.includes('\n')) {
+                              hintEl.classList.add('hint_choices');
+                              hintEl.append(...hint.split('\n').map(line => {
+                                 const row = document.createElement('span'), name = document.createElement('b');
+                                 name.textContent = line.slice(0, line.indexOf(':') + 1);
+                                 row.append(name, line.slice(name.textContent.length));
+                                 return row;
+                              }));
+                           }
+                           else hintEl.textContent = hint;
                            labelBox.append(hintEl);
                            exportProperty.setAttribute('aria-describedby', hintEl.id);
                         }
@@ -353,6 +390,7 @@ const Opt = {
          showDetails = document.getElementById('show_details'),
          showDesktop = document.getElementById('show_desktop'),
          emptyState = container.querySelector('.empty-state'),
+         newsChip = document.getElementById('news_chip'),
          saveStatus = document.getElementById('save_status'),
          enabledTotal = document.getElementById('enabled_total'),
          DETAILS_KEY = 'nova-details',
@@ -371,6 +409,7 @@ const Opt = {
                   text: item.textContent.toLowerCase(), // to search in
                   input: item.querySelector(':scope > .opt > input'),
                   isDesktop: 'desktop' in item.dataset, // on a phone only
+                  isNews: 'news' in item.dataset,
                };
             }),
          }));
@@ -380,7 +419,19 @@ const Opt = {
 
       document.documentElement.lang = this.lang_code;
 
-      // search and "enabled only"
+      let newsOnly = false;
+      const setNewsOnly = isOn => {
+         newsOnly = isOn;
+         document.body.classList.toggle('news', isOn);
+         newsChip.querySelector('span').textContent = isOn ? 'Show all' : "What's new";
+      };
+      const resetFilter = () => {
+         searchInput.value = '';
+         enabledOnly.checked = false;
+         setNewsOnly(false);
+      };
+
+      // search, "enabled only" and "what's new"
       const applyFilter = () => {
          const keyword = searchInput.value.trim().toLowerCase();
          let shown = 0;
@@ -390,6 +441,7 @@ const Opt = {
             group.items.forEach(item => {
                const isFound = (!keyword || item.text.includes(keyword))
                   && (!enabledOnly.checked || item.input.checked)
+                  && (!newsOnly || item.isNews)
                   // one that is on is always shown: it can be turned off
                   && (!item.isDesktop || showDesktop.checked || item.input.checked);
 
@@ -443,8 +495,7 @@ const Opt = {
 
          this.openTab('tab-plugins');
          if (group.el.hidden) { // out of the filter
-            searchInput.value = '';
-            enabledOnly.checked = false;
+            resetFilter();
             applyFilter();
          }
          setCollapsed(group, false);
@@ -469,8 +520,7 @@ const Opt = {
       // tab "plugins": show all
       document.getElementById('show_all_plugins')
          .addEventListener('click', () => {
-            searchInput.value = '';
-            enabledOnly.checked = false;
+            resetFilter();
             groups.forEach(group => setCollapsed(group, false));
             applyFilter();
          });
@@ -513,8 +563,31 @@ const Opt = {
          } catch { /* the storage is disabled */ }
       });
 
-      searchInput.addEventListener('input', applyFilter);
-      enabledOnly.addEventListener('change', applyFilter);
+      // the search and "enabled only" look in all plugins
+      [searchInput, enabledOnly].forEach(el => el.addEventListener('input', () => {
+         setNewsOnly(false);
+         applyFilter();
+      }));
+
+      newsChip.hidden = !groups.some(group => group.items.some(item => item.isNews && !item.isDesktop));
+      newsChip.querySelector('a').addEventListener('click', evt => {
+         evt.preventDefault();
+         const isOn = !newsOnly;
+         resetFilter();
+         setNewsOnly(isOn);
+         this.openTab('tab-plugins');
+         groups.forEach(group => setCollapsed(group, false));
+         applyFilter();
+         this.setNewsSeen();
+      });
+      newsChip.querySelector('button').addEventListener('click', () => {
+         newsChip.hidden = true;
+         container.querySelectorAll('.info > em').forEach(el => el.remove());
+         setNewsOnly(false);
+         applyFilter();
+         this.setNewsSeen();
+      });
+
       document.getElementById('show_desktop_chip').hidden = !this.isPhone;
       showDesktop.addEventListener('change', () => {
          applyFilter();
@@ -595,8 +668,7 @@ const Opt = {
          if (!group) return;
          this.openTab('tab-plugins');
          if (!target.getClientRects().length) {
-            searchInput.value = '';
-            enabledOnly.checked = false;
+            resetFilter();
             applyFilter();
             setCollapsed(group, false);
          }
@@ -647,6 +719,26 @@ const Opt = {
          .observe(document.body, { attributes: true, attributeFilter: ['class'] });
    },
 
+   NEWS_KEY: 'nova-news-seen',
+
+   /** The version was updated, and what is new was not opened or hidden yet */
+   async hasNews(settings) {
+      try {
+         if (localStorage.getItem(this.NEWS_KEY) == NEWS.id) return false;
+         const isFresh = browser.storage
+            ? (await browser.storage.local.get('fresh_install')).fresh_install
+            : !Object.keys(settings || {}).length; // the page of the userscript
+         if (!isFresh) return true;
+         this.setNewsSeen();
+      } catch { /* the storage is disabled: it would be shown every time */ }
+      return false;
+   },
+
+   setNewsSeen() {
+      try { localStorage.setItem(this.NEWS_KEY, NEWS.id); }
+      catch { /* the storage is disabled */ }
+   },
+
    init() {
       document.documentElement.classList.toggle('in-panel', this.inPanel);
       this.generate.load.apply(this, [window.nova_plugins]);
@@ -664,7 +756,8 @@ const Opt = {
 
 document.addEventListener('settings-sync', () => {
    // load settings
-   Storage.getParams(settings => {
+   Storage.getParams(async settings => {
+      Opt.news = await Opt.hasNews(settings);
       if (settings?.lang_code) Opt.lang_code = settings.lang_code; // locale predefinitions
       // plugins are localized with the code "ua"
       if (Opt.lang_code == 'uk') Opt.lang_code = 'ua';

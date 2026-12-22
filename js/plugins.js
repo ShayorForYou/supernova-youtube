@@ -9,6 +9,7 @@ const Plugins = {
       'player/background-pause.js',
       'player/quality.js',
       'player/codec.js',
+      'player/audio-only.js',
       'player/volume.js',
       'player/speed.js',
       'player/osd.js',
@@ -39,6 +40,7 @@ const Plugins = {
       'player-control/progress-bar-float.js',
       'player-control/embed-control.js',
       'player-control/hotkeys.js',
+      'player-control/extra-hotkeys.js',
       'player-control/time-jump.js',
       'player-control/loop.js',
       'player-control/hide-elements.js',
@@ -114,6 +116,7 @@ const Plugins = {
       'playlist/auto-play-next.js',
       'playlist/duration.js',
       'playlist/reverse.js',
+      'playlist/sort.js',
       // 'playlist/skip-liked.js',
 
       'header/search.js',

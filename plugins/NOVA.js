@@ -1354,8 +1354,8 @@ const NOVA = {
          bezelEl.textContent = text;
          bezelContainer.classList.add(CLASS_VALUE);
 
-         let ms = 1200;
-         if ((text = String(text)) && (text.endsWith('%') || text.endsWith('x') || text.startsWith('+'))) {
+         let ms = fade_ms || 1200;
+         if (!fade_ms && (text = String(text)) && (text.endsWith('%') || text.endsWith('x') || text.startsWith('+'))) {
             ms = 600
          }
 
@@ -2461,12 +2461,13 @@ const NOVA = {
    // Nothing runs until a plugin uses it
    playlist: (() => {
       const
+         orders = [], // see "addOrder"
          buttons = [],
          copies = new WeakMap(), // data in another order => {source: the data of YouTube, token: made by}
          MENU = 'ytd-watch-flexy #playlist #playlist-action-menu',
          CONTAINER = MENU + ' #top-level-buttons-computed';
 
-      let order, started, watchedMenu, menuObserver; // "order": see "setOrder"
+      let started, watchedMenu, menuObserver;
 
       const
          getManager = () => document.body.querySelector('yt-playlist-manager'),
@@ -2489,14 +2490,24 @@ const NOVA = {
          },
 
          /**
-          * @param {object} new_order
+          * Only one order is used at a time: the one that is on and has the highest priority
+          * @param {object} order
+          *    priority - number
           *    getToken(source) - what the order depends on (string). Empty: the order is off
           *    playlist(source), autoplay(source) - return a changed copy, never change the source
+          *    turnOff() - the user has chosen another order
           *    update(is_used) - the order is (not) used now
           */
-         setOrder(new_order) {
-            order = new_order;
+         addOrder(order) {
+            orders.push(order);
+            orders.sort((a, b) => b.priority - a.priority);
             start();
+            apply();
+         },
+
+         /** The user has chosen this order: the others are turned off */
+         useOrder(order) {
+            orders.forEach(item => (item != order) && item.turnOff());
             apply();
          },
 
@@ -2561,7 +2572,8 @@ const NOVA = {
                   }
                   .nova-playlist-btn:hover { background-color: var(--yt-spec-badge-chip-background, rgba(128, 128, 128, .2)); }
                   .nova-playlist-btn[aria-pressed=true] svg { fill: #2196f3; }
-                  .nova-playlist-btn[aria-disabled=true] { opacity: .4; cursor: not-allowed; }`);
+                  .nova-playlist-btn:is([aria-busy=true], [aria-disabled=true]) { opacity: .4; }
+                  .nova-playlist-btn[aria-disabled=true] { cursor: not-allowed; }`);
             }
             return button;
          },
@@ -2589,7 +2601,7 @@ const NOVA = {
       // Changes only the playlist. The data of the whole page must not be set again (ytd-watch-flexy "updatePageData_"):
       // while the page is loading this leaves it without the title, the comments and the related videos
       function apply() {
-         if (!order || NOVA.currentPage != 'watch' || !NOVA.queryURL.has('list')) return;
+         if (!orders.length || NOVA.currentPage != 'watch' || !NOVA.queryURL.has('list')) return;
 
          const
             manager = getManager(),
@@ -2598,8 +2610,12 @@ const NOVA = {
 
          if (!playlist || playlist.isInfinite) return; // a mix has no end
 
-         // "undefined" is also the token of the data that is not changed
-         const token = order.getToken(getSource(playlist)) || undefined;
+         const source = getSource(playlist);
+         let order, token;
+         for (order of orders) {
+            // "undefined" is also the token of the data that is not changed
+            if (token = order.getToken(source) || undefined) break;
+         }
 
          if (autoplay?.sets && copies.get(autoplay)?.token != token) {
             manager.setAutoplayRenderer(makeCopy(autoplay, 'autoplay'));
@@ -2609,7 +2625,7 @@ const NOVA = {
             scrollToCurrent();
          }
          syncPlayerQueue();
-         order.update(Boolean(token));
+         orders.forEach(item => item.update(Boolean(token) && item == order));
 
          function makeCopy(data, type) {
             const source = getSource(data);

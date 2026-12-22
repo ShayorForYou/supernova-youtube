@@ -16,7 +16,7 @@ window.nova_plugins.push({
    title: 'Lighter playback (video codec)',
    run_on_pages: 'watch, embed',
    section: 'player',
-   desc: 'Videos use less processor and battery: YouTube sends them in a format your video card can play. The picture size and quality settings stay yours',
+   desc: 'Less heat, less fan noise and a longer battery life: YouTube sends videos in a format that is easy for your computer to play. If you are not sure, turn it on and leave it on Automatic',
    _document_start: user_settings => {
 
       // alt1 - https://github.com/erkserkserks/h264ify
@@ -213,12 +213,17 @@ window.nova_plugins.push({
    options: {
       video_codec_avoid: {
          _tagName: 'select',
-         label: 'Mode',
-         title: 'Automatic checks what your video card can play and changes nothing if it plays everything. Choose another mode only if videos still make the computer slow or hot. Without VP9 the quality is up to 1080p',
+         label: 'Video format',
+         // one line for each choice: the settings page shows them all the time
+         title: [
+            'Automatic: checks your computer and skips only the formats that are hard for it to play. Start here',
+            'Skip AV1: if videos stutter, the computer gets hot or the fan is loud. AV1 is the newest and hardest format. 4K still works',
+            'Only H.264: if Skip AV1 did not help, or the computer is old. The easiest format, but the quality is up to 1080p and it uses more internet',
+         ].join('\n'),
          options: [
-            { label: 'automatic', value: 'auto', selected: true },
-            { label: 'no AV1', value: 'av1' },
-            { label: 'no AV1, VP9', value: 'av1-vp9' },
+            { label: 'Automatic (recommended)', value: 'auto', selected: true },
+            { label: 'Skip AV1', value: 'av1' },
+            { label: 'Only H.264', value: 'av1-vp9' },
          ],
       },
    },

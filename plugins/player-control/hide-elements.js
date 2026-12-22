@@ -37,7 +37,7 @@ window.nova_plugins.push({
       const SELECTORS = {
          // 'country_code': '#masthead #country-code',
          // 'voice_search_button': '#masthead #voice-search-button',
-         'ambient': '#cinematics-container',
+         'ambient': '#cinematics-container', // behind the player, not in it
          // player ends
          // alt - https://greasyfork.org/en/scripts/466195-remove-youtube-video-end-screen-thumbnails
          'videowall_endscreen': '.videowall-endscreen',
@@ -83,7 +83,7 @@ window.nova_plugins.push({
       let list = [];
 
       toArray(user_settings.player_hide_elements)
-         .forEach(el => (data = SELECTORS[el]) && list.push(`${SELECTOR_CONTAINER} ${data}`));
+         .forEach(el => (data = SELECTORS[el]) && list.push((el == 'ambient') ? data : `${SELECTOR_CONTAINER} ${data}`));
 
       // final
       // if (toArray(user_settings.player_hide_elements).every(checkIsList) && list.length) {

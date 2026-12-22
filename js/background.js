@@ -92,6 +92,10 @@ browser.runtime.onInstalled.addListener(details => {
    console.debug(`app ${details.reason} ${details.previousVersion} to ${manifest.version}`);
 
    Storage.getParams(async settings => {
+      // to a new user everything is new: the settings page does not show "What's new" (js/optionsBilder.js)
+      if (details.reason == 'install') await browser.storage.local.set({ fresh_install: true });
+      else await browser.storage.local.remove('fresh_install');
+
       switch (details.reason) {
          case 'install':
             // settings are not empty if the browser has synced them from another device
