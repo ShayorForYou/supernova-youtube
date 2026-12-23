@@ -6,6 +6,7 @@
 const UpdateCheck = (() => {
    const
       STORE_KEY = 'update_check', // in "storage.local": { nextCheckAt, version, dismissed }
+      NOTES_KEY = 'update_notes', // { version, text }. Apart: YouTube pages read the first one and do not need the text
       HOUR = 60 * 60 * 1000,
       DAY = 24 * HOUR,
       manifest = browser.runtime.getManifest(),
@@ -34,9 +35,16 @@ const UpdateCheck = (() => {
       );
       if (!response.ok) throw new Error('GitHub answered ' + response.status);
 
-      const version = String((await response.json()).tag_name).replace(/^v/, '');
+      const release = await response.json(), version = String(release.tag_name).replace(/^v/, '');
       if (!/^\d+(\.\d+)*$/.test(version)) throw new Error('unknown version: ' + version);
+      await browser.storage.local.set({ [NOTES_KEY]: { version, text: String(release.body || '').slice(0, 5000) } });
       await save({ nextCheckAt: Date.now() + DAY, version });
+   }
+
+   /** The saved version if it is newer than the installed one, even when its reminder is hidden */
+   async function latest() {
+      const { version } = await load();
+      return version && isNewer(version, manifest.version) ? version : null;
    }
 
    let current;
@@ -45,12 +53,28 @@ const UpdateCheck = (() => {
       isManualInstall,
       isNewer,
       releaseUrl: manifest.homepage_url + '/releases/latest',
+      // the name without version: see .github/workflows/release.yml
+      zipUrl: manifest.homepage_url + '/releases/latest/download/supernova-youtube.zip',
 
       /** For the background script. Several pages opened at once make one request */
       check() {
          return current ??= request()
             .catch(err => console.debug('update check:', err.message))
             .finally(() => current = null);
+      },
+
+      latest,
+
+      /** The release notes (Markdown) of this version, or an empty text */
+      async notes(version) {
+         const saved = (await browser.storage.local.get(NOTES_KEY))[NOTES_KEY];
+         return saved?.version == version ? saved.text : '';
+      },
+
+      /** By the button of the settings page: at once, and it tells about an error. The same answer as "latest" */
+      async checkNow() {
+         await request();
+         return latest();
       },
 
       /** No reminder about this version anymore. The next one is shown */

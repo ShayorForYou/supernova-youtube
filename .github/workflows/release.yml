@@ -64,6 +64,20 @@ jobs:
           cp "dist/supernova-youtube-firefox-v$VERSION.zip" release/
           cp dist/supernova.user.js dist/supernova.meta.js release/
 
+      # The update button of the extension downloads the zip from GitHub Pages (js/libs/self-update.js).
+      # It must be the file of the release: a run without a tag takes the published one
+      - name: Add the zip of the last release to the settings page
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            cp "dist/supernova-youtube-v$VERSION.zip" dist/pages/
+          else
+            gh release download --pattern "supernova-youtube-v*.zip" --dir dist/pages
+          fi
+
       - uses: actions/upload-artifact@v5
         with:
           name: release
@@ -76,7 +90,8 @@ jobs:
 
   release:
     if: github.ref_type == 'tag'
-    needs: build
+    # after the pages: the zip is there when the release is announced
+    needs: [build, pages]
     runs-on: ubuntu-latest
     permissions:
       contents: write

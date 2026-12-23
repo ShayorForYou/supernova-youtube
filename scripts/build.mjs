@@ -143,6 +143,9 @@ async function listFiles(dir, base = dir) {
 /** In the built extension the settings page gets the description of plugins from this file instead of loading the plugins. */
 export const PLUGINS_META = 'js/plugins-meta.js';
 
+/** Not for Firefox: there only the store updates an add-on, and it does not accept code that does it */
+const SELF_UPDATE = 'js/libs/self-update.js';
+
 async function buildExtension(manifestText, plugins, info) {
    const
       pageScripts = mainWorldScripts(plugins),
@@ -173,12 +176,17 @@ async function buildExtension(manifestText, plugins, info) {
 
    const fileList = [...new Set(files)].sort();
 
-   // the same files for both browsers, only the manifest differs
-   const pack = async (dirName, zipName, manifest) => {
+   const selfUpdateScript = `   <script src="/${SELF_UPDATE}"></script>\n`;
+   if (html.split(selfUpdateScript).length !== 2) throw new Error(`${optionsPage}: expected one ${selfUpdateScript}`);
+   const firefoxFiles = { [optionsPage]: generated[optionsPage].replace(selfUpdateScript, '') };
+
+   // the same files for both browsers. Only the manifest and the self-update differ
+   const pack = async (dirName, zipName, manifest, fileList, changed = {}) => {
       const outDir = path.join(DIST, dirName);
       const zipEntries = {};
       for (const file of fileList) {
          const content = (file == 'manifest.json') ? Buffer.from(manifest)
+            : (file in changed) ? Buffer.from(changed[file])
             : (file in generated) ? Buffer.from(generated[file]) : await readFile(path.join(ROOT, file));
          await mkdir(path.dirname(path.join(outDir, file)), { recursive: true });
          await writeFile(path.join(outDir, file), content);
@@ -190,8 +198,9 @@ async function buildExtension(manifestText, plugins, info) {
    };
 
    return {
-      zipName: await pack('extension', `supernova-youtube-v${info.version}.zip`, manifestText),
-      firefoxZipName: await pack('firefox', `supernova-youtube-firefox-v${info.version}.zip`, buildFirefoxManifest(manifestText, info)),
+      zipName: await pack('extension', `supernova-youtube-v${info.version}.zip`, manifestText, fileList),
+      firefoxZipName: await pack('firefox', `supernova-youtube-firefox-v${info.version}.zip`, buildFirefoxManifest(manifestText, info),
+         fileList.filter(file => file != SELF_UPDATE), firefoxFiles),
       count: fileList.length,
    };
 }

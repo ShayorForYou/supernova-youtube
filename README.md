@@ -80,7 +80,9 @@ Then click the spark button at the top of YouTube, turn on what you like, press 
 2. Open `chrome://extensions` and turn on **Developer mode**.
 3. Click **Load unpacked** and choose the folder.
 
-To update, replace the contents of the folder with the new release and press the reload button of the extension on `chrome://extensions`. Your settings are kept.
+To update, click the new version at the top of the settings. The first time, choose the folder from step 1. After that it only takes **Update now**. Your settings are kept.
+
+In Brave, first set `brave://flags/#file-system-access-api` to **Enabled** and restart it. Or update by hand: replace the contents of the folder with the new release and press the reload button of the extension on `chrome://extensions`.
 
 </details>
 

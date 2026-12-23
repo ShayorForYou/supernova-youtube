@@ -512,6 +512,16 @@ input[type=checkbox]:checked::after {
    font-size: 12px;
 }
 
+.brand i {
+   color: var(--muted);
+   font: 12px var(--mono);
+}
+
+#updates_status {
+   display: block;
+   color: var(--muted);
+}
+
 /* a new release: next to the name (js/optionsBilder-extension.js) */
 .brand:has(~ .update:not([hidden])) {
    margin-right: -10px;
@@ -582,9 +592,78 @@ input[type=checkbox]:checked::after {
 
 /* the popup: room for the tabs in the same line */
 @media (max-width: 640px) {
-   .brand:has(~ .update:not([hidden])) small {
+   .brand:has(~ .update:not([hidden])) :is(small, i) {
       display: none;
    }
+}
+
+#updates_btn.primary {
+   border-color: var(--accent);
+   color: var(--accent);
+}
+
+.update-dialog {
+   width: min(480px, calc(100vw - 32px));
+   padding: 20px;
+   background-color: var(--panel);
+   border: 1px solid var(--line);
+   border-radius: 12px;
+   color: var(--text);
+   box-shadow: var(--shadow);
+}
+
+.update-dialog::backdrop {
+   background-color: rgb(0 0 0 / .5);
+}
+
+.update-dialog h2 {
+   margin: 0 0 8px;
+   font-size: 16px;
+}
+
+.update-dialog section {
+   max-height: min(260px, 40vh);
+   margin: 0 0 12px;
+   padding: 10px 12px;
+   overflow-y: auto;
+   border: 1px solid var(--line);
+   border-radius: var(--radius);
+   color: var(--dim);
+}
+
+.update-dialog section > * {
+   display: block;
+   margin: 0 0 4px;
+}
+
+.update-dialog section > b {
+   color: var(--text);
+}
+
+.update-dialog section > ul {
+   padding-left: 18px;
+   list-style: disc;
+}
+
+.update-dialog section > * + b {
+   margin-top: 10px;
+}
+
+.update-dialog p {
+   margin: 0 0 20px;
+   white-space: pre-line;
+   color: var(--dim);
+}
+
+.update-dialog div {
+   display: flex;
+   flex-wrap: wrap;
+   align-items: center;
+   gap: 8px;
+}
+
+.update-dialog a {
+   margin-right: auto;
 }
 
 @keyframes update-in {

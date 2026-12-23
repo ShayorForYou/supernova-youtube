@@ -49,6 +49,7 @@ document.addEventListener('settings-sync', evt => {
 
    localizePage();
    setupSettingsTransfer();
+   document.querySelectorAll('[data-version]').forEach(el => el.textContent = version);
 
    // add script info to open issues link
    document.body.querySelector('a[href$="issues/new"]')

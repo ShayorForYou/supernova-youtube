@@ -116,5 +116,12 @@ browser.runtime.onInstalled.addListener(details => {
       }
       // the update removed the registration
       syncPageScripts();
+
+      // updated from the settings page (js/libs/self-update.js), which was closed by it
+      const { self_updated } = await browser.storage.local.get('self_updated');
+      if (self_updated) {
+         await browser.storage.local.remove('self_updated');
+         browser.runtime.openOptionsPage();
+      }
    }, storageMethod);
 });

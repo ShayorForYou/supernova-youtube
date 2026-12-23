@@ -105,7 +105,7 @@
       "message": "Dostępna wersja {version}"
    },
    "update_available_tooltip": {
-      "message": "Zobacz, co nowego, i pobierz z GitHuba"
+      "message": "Zaktualizuj Supernova"
    },
    "update_dismiss": {
       "message": "Ukryj do następnej wersji"

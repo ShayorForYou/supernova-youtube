@@ -15,6 +15,7 @@
    <script src="/js/libs/storage.js"></script>
    <script src="/js/libs/settings-migration.js"></script>
    <script src="/js/libs/update-check.js"></script>
+   <script src="/js/libs/self-update.js"></script>
    <script src="/js/libs/options.js"></script>
 
    <!-- scripts -->
@@ -32,7 +33,7 @@
       <div class="tabbed">
          <a class="brand" id="link_home" href="https://github.com/ShayorForYou/supernova-youtube" target="_blank">
             <img src="/icons/128.png" alt="">
-            <span><b>Supernova</b><small>for YouTube</small></span>
+            <span><b>Supernova</b><small>for YouTube</small><i data-version title="Installed version"></i></span>
          </a>
 
          <!-- a new release. Shown by js/optionsBilder-extension.js -->
@@ -280,13 +281,6 @@
                      <input type="checkbox" name="disable_setting_button" id="disable_setting_button" />
                   </div>
 
-                  <!-- only where the extension does not update by itself -->
-                  <div class="between" id="update_check_row" hidden>
-                     <label for="disable_update_check"
-                        tooltip="__MSG_opt_disable_update_check_tooltip__">__MSG_opt_disable_update_check__</label>
-                     <input type="checkbox" name="disable_update_check" id="disable_update_check" />
-                  </div>
-
                   <div class="between">
                      <label for="lang_code" tooltip="__MSG_lang_code_tooltip__">__MSG_lang_code__</label>
                   <select name="lang_code" id="lang_code">
@@ -308,8 +302,32 @@
                   </div>
                </section>
 
+               <!-- only where the extension does not update by itself. Shown by js/optionsBilder-extension.js -->
+               <section class="card" id="updates" hidden>
+                  <h2>Updates</h2>
+                  <div class="between">
+                     <span>
+                        Installed: <b data-version></b>
+                        <span id="updates_status" role="status"></span>
+                     </span>
+                     <button type="button" id="updates_btn">Check for updates</button>
+                  </div>
+                  <!-- opens "notes_dialog". The address is for when there are no saved notes -->
+                  <a id="updates_notes" target="_blank" rel="noopener">Release notes</a>
+
+                  <hr />
+
+                  <div class="between">
+                     <label for="disable_update_check"
+                        tooltip="__MSG_opt_disable_update_check_tooltip__">__MSG_opt_disable_update_check__</label>
+                     <input type="checkbox" name="disable_update_check" id="disable_update_check" />
+                  </div>
+               </section>
+
                <section class="card">
                   <h2>About</h2>
+                  <!-- the header is hidden in the panel over the mobile site -->
+                  <span>Installed version: <span data-version></span></span>
                   <p class="note">Supernova for YouTube is a continuation of Nova YouTube by raingart: the same
                      plugins, repaired for current Chrome and YouTube. Apache-2.0.</p>
 
@@ -336,6 +354,30 @@
       </div>
 
    </div>
+
+   <!-- what is new in the last release. Shown by js/optionsBilder-extension.js -->
+   <dialog class="update-dialog" id="notes_dialog" aria-labelledby="notes_title">
+      <h2 id="notes_title"></h2>
+      <section id="notes_text" tabindex="0" aria-labelledby="notes_title"></section>
+      <div>
+         <a target="_blank" rel="noopener">View on GitHub</a>
+         <button type="button" id="notes_close">Close</button>
+      </div>
+   </dialog>
+
+   <!-- installs a new release. Shown by js/optionsBilder-extension.js -->
+   <dialog class="update-dialog" id="update_dialog" aria-labelledby="update_title">
+      <h2 id="update_title"></h2>
+      <section id="update_notes" tabindex="0" aria-label="What is new" hidden></section>
+      <p id="update_text" role="status"></p>
+      <div>
+         <a target="_blank" rel="noopener">View on GitHub</a>
+         <button type="button" id="update_close">Cancel</button>
+         <!-- only in Brave -->
+         <button type="button" id="update_zip" hidden>Download zip</button>
+         <button type="button" id="update_start">Choose folder</button>
+      </div>
+   </dialog>
 
 </body>
 

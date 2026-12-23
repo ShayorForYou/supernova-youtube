@@ -13,15 +13,21 @@ export const EXTENSION_DIR = path.join(ROOT, 'dist', 'extension');
 /**
  * @param {boolean} headless
  * @param {boolean} audit - record what the plugins expect from the page (see tests/live/instrument.js)
+ * @param {boolean} copy - load a copy of the built extension, for a test that changes its files
  * @param {string} executablePath - another Chromium-based browser (Brave, Edge) instead of the Chromium of Playwright
  */
-export async function launchWithExtension({ headless = true, audit = false, executablePath } = {}) {
+export async function launchWithExtension({ headless = true, audit = false, copy = false, executablePath } = {}) {
    if (!existsSync(path.join(EXTENSION_DIR, 'manifest.json'))) {
       throw new Error('dist/extension not found. Run "npm run build"');
    }
    const tempDir = await mkdtemp(path.join(os.tmpdir(), 'nova-test-'));
    const userDataDir = path.join(tempDir, 'profile');
    let extensionDir = EXTENSION_DIR;
+
+   if (copy) {
+      extensionDir = path.join(tempDir, 'extension');
+      await cp(EXTENSION_DIR, extensionDir, { recursive: true });
+   }
 
    if (audit) {
       // The source folder with one more script of the page. Not the built extension:
@@ -58,6 +64,7 @@ export async function launchWithExtension({ headless = true, audit = false, exec
       context,
       worker,
       extensionId,
+      extensionDir,
       optionsUrl: `chrome-extension://${extensionId}/html/options.html?tabs=tab-plugins`,
       /** settings as the extension stores them */
       getSettings: () => worker.evaluate(async () => {

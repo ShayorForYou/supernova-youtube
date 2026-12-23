@@ -124,6 +124,7 @@ test('the settings page shows the plugins and saves the choice to the userscript
 
    await page.goto(info.settingsPage + '?tabs=tab-plugins');
    await page.waitForSelector('body:not(.preload)');
+   assert.equal(await page.locator('.brand [data-version]').textContent(), info.version);
    const checkbox = id => page.locator(`#plugins input[type=checkbox][name="${id}"]`);
 
    assert.equal(await page.locator('#plugins li.item > .opt > input[type=checkbox]').count(), plugins.length);
