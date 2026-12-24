@@ -47,7 +47,7 @@ window.nova_plugins.push({
             'ytm-compact-video-renderer', // mobile /results page (ytm-rich-item-renderer)
             'ytm-item-section-renderer' // mobile /subscriptions page
          ]
-            .map(i => `${i}:has(a[${SELECTOR_THUMBS_PATCHED_ATTR}][href*="%id%"]) :is(#video-title, a.ytLockupMetadataViewModelTitle > span, .media-item-headline > span, .YtmCompactMediaItemHeadline > span)`)
+            .map(i => `${i}:has(a[${SELECTOR_THUMBS_PATCHED_ATTR}][href*="%id%"]:not([href*="list="])) :is(#video-title, a.ytLockupMetadataViewModelTitle > span, .media-item-headline > span, .YtmCompactMediaItemHeadline > span)`)
             .join(',');
 
       // if (user_settings.thumbs_title_lang_hover) {
@@ -128,6 +128,8 @@ window.nova_plugins.push({
          ].flat(),
          attr_mark: SELECTOR_THUMBS_PATCHED_ATTR,
          callback: thumbnail => {
+            // a playlist or a mix: the link has the id of its first video, but the title is not of that video
+            if (NOVA.queryURL.get('list', thumbnail.href)) return;
             if (id = NOVA.queryURL.get('v', thumbnail.href)) {
                idsToProcess.push(id);
                run_process();
