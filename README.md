@@ -25,7 +25,7 @@ Less work for your processor on computers that struggle with YouTube's newer vid
 <td width="50%" valign="top">
 <img src="docs/screenshots/4-grid.jpg" alt="A channel page with five videos in a row"><br>
 <b>A tidier page</b><br>
-Choose how many videos fit in a row. Hide Shorts, streams, mixes and videos you have watched.
+Choose how many videos fit in a row. Hide Shorts, the "Watch together" section, streams, mixes and videos you have watched.
 </td>
 </tr>
 <tr>

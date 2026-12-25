@@ -5,7 +5,7 @@
 window.nova_plugins.push({
    id: 'thumbs-hide',
    title: 'Hide Shorts, streams and watched videos',
-   desc: "On the home page, in search, subscriptions and under a video: Shorts, live streams, premieres, mixes, watched or too short videos",
+   desc: "On the home page, in search, subscriptions and under a video: Shorts, the \"Watch together\" section, live streams, premieres, mixes, watched or too short videos",
    // 'title:zh': '缩略图过滤',
    // 'title:ja': 'サムネイルのフィルタリング',
    // 'title:ko': '썸네일 필터링',
@@ -171,6 +171,15 @@ window.nova_plugins.push({
                'ytd-mini-guide-entry-renderer:has(> a:is([href^="/shorts"], [title="Shorts"]))',
             ]),
          ].join('\n'));
+      }
+
+      // Home: the section "Watch together" (music stations). It has no name of its own in the markup and its title is translated,
+      // so it is found by its first card: a stack (as of a playlist) with the red live badge. A usual stream has no stack, a mix has no live badge
+      if (user_settings.thumbs_hide_watch_together) {
+         NOVA.css.push(
+            `body:not(.nova-thumbs-unhide) ytd-browse[page-subtype="home"] ytd-rich-section-renderer:has(ytd-rich-item-renderer:first-child yt-collections-stack .ytBadgeShapeThumbnailLive) {
+               display: none !important;
+            }`);
       }
 
       const thumbRemove = {
@@ -444,6 +453,14 @@ window.nova_plugins.push({
          // on with the plugin: its name starts with it. Who had the plugin on before keeps it off (js/libs/settings-migration.js)
          checked: true,
          // 'data-dependent': { 'thumbs-shorts-duration': '!true' },
+      },
+      thumbs_hide_watch_together: {
+         _tagName: 'input',
+         label: "Hide 'Watch together' on the home page",
+         'label:pl': 'Ukryj sekcję „Watch together” na stronie głównej',
+         type: 'checkbox',
+         title: 'The section with music stations that play for everyone at once',
+         'title:pl': 'Sekcja ze stacjami muzycznymi, które grają dla wszystkich naraz',
       },
       thumbs_hide_min_duration: {
          _tagName: 'input',

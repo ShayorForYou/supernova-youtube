@@ -530,6 +530,54 @@ test('a playlist is not touched while the reverse order is off, and its autoplay
    await page.close();
 });
 
+test('"Watch together" is hidden on the home page only, and other sections stay', async () => {
+   const options = await browser.context.newPage();
+   await browser.setSettings({ 'thumbs-hide': true, thumbs_hide_shorts: false });
+   await options.goto(browser.optionsUrl);
+   await options.waitForSelector('body:not(.preload)');
+   const input = options.locator('[name="thumbs_hide_watch_together"]');
+   assert.equal(await input.isChecked(), false, 'off by default');
+
+   // [section => is visible]
+   const check = async () => {
+      const page = await browser.context.newPage();
+      const log = watchPage(page);
+      await page.goto('https://www.youtube.com/');
+      await page.waitForFunction(() => window.nova_plugins?.find(plugin => plugin.id == 'thumbs-hide')?.was_init);
+      const visible = await page.evaluate(() => {
+         const
+            badge = live => `<badge-shape class="ytBadgeShapeHost ${live ? 'ytBadgeShapeThumbnailLive' : 'ytBadgeShapeThumbnailDefault'}">x</badge-shape>`,
+            card = (stack, live) => `<ytd-rich-item-renderer><yt-lockup-view-model>${stack ? `<yt-collections-stack>${badge(live)}</yt-collections-stack>` : badge(live)}</yt-lockup-view-model></ytd-rich-item-renderer>`,
+            section = (id, cards) => `<ytd-rich-section-renderer id="${id}"><div id="content"><ytd-rich-shelf-renderer><div id="contents">${cards}</div></ytd-rich-shelf-renderer></div></ytd-rich-section-renderer>`,
+            station = card(true, true);
+         document.querySelector('ytd-page-manager').innerHTML =
+            `<ytd-browse page-subtype="home">${section('stations', station + station)}${section('live', card(false, true))}`
+            + `${section('mixes', card(true, false))}${section('videos', card(false, false))}<div id="single">${station}</div></ytd-browse>`
+            + `<ytd-browse page-subtype="channels">${section('channel', station)}</ytd-browse>`;
+         const state = () => Object.fromEntries(['stations', 'live', 'mixes', 'videos', 'single', 'channel']
+            .map(id => [id, document.getElementById(id).getClientRects().length > 0]));
+         const normal = state();
+         document.body.classList.add('nova-thumbs-unhide'); // the button that shows the hidden
+         return { normal, unhidden: state() };
+      });
+      assert.deepEqual(log.errors.filter(({ text }) => /UNCAUGHT|PLUGIN/.test(text)), []);
+      await page.close();
+      return visible;
+   };
+   const all = { stations: true, live: true, mixes: true, videos: true, single: true, channel: true };
+
+   assert.deepEqual(await check(), { normal: all, unhidden: all });
+
+   await input.check({ force: true });
+   await options.locator('.toolbar button[type=submit]').click();
+   await options.waitForFunction(() => !document.querySelector('button[type=submit][disabled]'));
+   await pageScriptsReady(browser.worker);
+   assert.ok((await browser.getSettings()).thumbs_hide_watch_together);
+   await options.close();
+
+   assert.deepEqual(await check(), { normal: { ...all, stations: false }, unhidden: all });
+});
+
 // The parts of the watch page the playlist plugins work with
 function addPlaylist(page) {
    return page.evaluate(() => {

@@ -21,7 +21,7 @@ What it can do:
 - Lighter playback: videos come in a format your video card can play, instead of AV1/VP9 on the processor. On after the install. It cut processor load from 189% to 59% of a core in our test
 - Player: default quality, speed and volume on the mouse wheel, resume where you stopped, theater mode, pinned player while scrolling, SponsorBlock with undo on Enter
 - Player controls: extra buttons such as loop and screenshot, time remaining, custom subtitles, hotkeys, your own color of the progress bar
-- Thumbnails: hide Shorts (home, search, subscriptions, the menu), live streams, mixes and watched videos, block by title or channel, more thumbnails in a row
+- Thumbnails: hide Shorts (home, search, subscriptions, the menu), the "Watch together" section, live streams, mixes and watched videos, block by title or channel, more thumbnails in a row
 - Below the video: full publication date, dislike count, transcript, expanded description
 - Comments, sidebar, playlists and header: hide or collapse them, sort comments, playlist duration, compact header
 
