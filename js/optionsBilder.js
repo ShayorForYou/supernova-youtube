@@ -8,16 +8,10 @@ window.nova_plugins ||= []; // the extension creates it before (see js/optionsBi
 
 // "What's new" of the settings page. Before a release with changes: another id and other lists. Empty lists show nothing
 const NEWS = {
-   id: 'playlist-sort',
-   added: {
-      'playlist-sort': 'Play a playlist by date, views, length, title or channel',
-      'audio-only': 'Keep the sound and hide the picture: saves battery and data',
-      'extra-hotkeys': 'Keys for picture in picture, copying a link at the current moment and like',
-   },
+   id: 'watch-together',
+   added: {},
    changed: {
-      'video-codec': 'Every choice now says when to pick it',
-      'player-hide-elements': 'Hiding the ambient glow works again',
-      'player-progress-bar-color': 'Also colors the +5 bubble of the arrow keys',
+      'thumbs-hide': 'Can hide the "Watch together" section of the home page',
    },
 };
 
