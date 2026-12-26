@@ -3103,7 +3103,8 @@ const NOVA = {
                   }
                   // in deeper (recursive)
                   else if (depth < max_depth) {
-                     switch (obj[prop].constructor.name) {
+                     // the page data can have null values (typeof null === 'object') and objects without a constructor
+                     switch (obj[prop]?.constructor?.name) {
                         case 'Object':
                            const foundInObject = searchInternal({
                               'obj': obj[prop],
