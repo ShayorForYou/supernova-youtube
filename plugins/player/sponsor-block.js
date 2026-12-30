@@ -58,6 +58,7 @@ window.nova_plugins.push({
             };
 
             const SEEKBAR_ID = 'nova-sponsorblock-seekbar';
+            const FLOAT_BAR_ID = 'nova-player-float-progress-bar';
             let segmentsList = [];
             let allSegments = []; // for the seekbar: used segments stay on it
             let muting = false; // a segment is muted now
@@ -89,14 +90,8 @@ window.nova_plugins.push({
                allSegments = list;
                renderSeekbar();
                // console.debug('segmentsList', segmentsList);
-
-               // render marks for [player-float-progress-bar] plugin
-               // if (user_settings['player-float-progress-bar'] && segmentsList.length) {
-               //    renderMarksForProgressBar(segmentsList);
-               // }
             }
 
-            // eventListener from float-progress-bar
             // the segments on the seekbar of the player, in the colors of their categories
             if (user_settings.sponsor_block_seekbar !== false) {
                NOVA.css.push(
@@ -112,7 +107,14 @@ window.nova_plugins.push({
                      height: 3px;
                      z-index: auto;
                   }
-                  #${SEEKBAR_ID} > span {
+                  /* over the played part */
+                  #${FLOAT_BAR_ID} > .${SEEKBAR_ID} {
+                     position: absolute;
+                     inset: 0;
+                     z-index: calc(var(--zindex) + 2);
+                     pointer-events: none;
+                  }
+                  .${SEEKBAR_ID} > span {
                      position: absolute;
                      top: 0;
                      height: 100%;
@@ -392,7 +394,7 @@ window.nova_plugins.push({
             };
 
             function renderSeekbar() {
-               document.getElementById(SEEKBAR_ID)?.remove();
+               document.body.querySelectorAll('.' + SEEKBAR_ID).forEach(el => el.remove());
 
                if (user_settings.sponsor_block_seekbar === false
                   || !allSegments.length
@@ -409,6 +411,7 @@ window.nova_plugins.push({
 
                const layer = document.createElement('div');
                layer.id = SEEKBAR_ID;
+               layer.className = SEEKBAR_ID;
                for (const [start, end, category] of allSegments) {
                   if (!(end > start)) continue; // "Full Video Label" is [0, 0]
                   const mark = document.createElement('span');
@@ -421,12 +424,19 @@ window.nova_plugins.push({
                const knob = NOVA.isMobile && bar.querySelector(':scope > yt-progress-bar-playhead');
                if (knob) knob.before(layer);
                else bar.append(layer);
+
+               // the thin bar that stays while the controls are hidden (plugin "player-float-progress-bar")
+               const floatBar = document.getElementById(FLOAT_BAR_ID);
+               if (floatBar) {
+                  const copy = layer.cloneNode(true);
+                  copy.removeAttribute('id');
+                  floatBar.append(copy);
+               }
             }
 
-            if (user_settings['player-float-progress-bar']) {
-               document.addEventListener('render-chapters-markers', ({ detail }) => {
-                  if (segmentsList.length) renderMarksForProgressBar(segmentsList, detail.chapterList);
-               });
+            // it may be created later than the segments are loaded
+            if (user_settings['player-float-progress-bar'] && user_settings.sponsor_block_seekbar !== false) {
+               NOVA.waitSelector('#' + FLOAT_BAR_ID).then(renderSeekbar);
             }
 
             function handleTimeUpdate({ target }) { // this == target
@@ -489,54 +499,6 @@ window.nova_plugins.push({
             }
          });
 
-      async function renderMarksForProgressBar(segments_list = required(), chapter_list) {
-         const SELECTOR = '#nova-player-float-progress-bar-chapters > span[time]';
-         const deflectionSec = 5;
-
-         // // wait chapters
-         // await NOVA.waitSelector(SELECTOR, { destroy_after_page_leaving: true });
-
-         document.body.querySelectorAll(SELECTOR)
-            .forEach((chapterEl, idx, chaptersEls) => {
-               if (idx === chaptersEls.length - 1) return; // if last chapter
-
-               const
-                  chapterStart = Math.trunc(NOVA.formatTime.hmsToSec(chapterEl.getAttribute('time'))),
-                  chapterNextStart = Math.trunc(NOVA.formatTime.hmsToSec(chaptersEls[idx + 1].getAttribute('time')));
-
-               segments_list.forEach(([segmentStart, segmentEnd, category]) => {
-                  // if ((Math.trunc(segmentStart) <= chapterNextStart) && (Math.trunc(segmentEnd) >= chapterStart)) {
-                  if (((Math.trunc(segmentStart) + deflectionSec) <= chapterNextStart)
-                     && ((Math.trunc(segmentEnd) - deflectionSec) >= chapterStart)
-                  ) {
-                     // create marks
-                     const
-                        newChapter = document.createElement('span'),
-                        startPoint = Math.max(segmentStart, chapterStart),
-                        sizeChapter = chapterNextStart - chapterStart,
-                        getPt = d => (d * 100 / sizeChapter) + '%',
-                        color = getSegmentColor(category);
-
-                     // chapterEl.style.background = `rgb(${color}, .4`;
-                     // chapterEl.title = [chapterEl.title, categoryNameLabel[category]].join(', ');
-                     newChapter.title = category;
-                     // el.style.cssText = '';
-                     Object.assign(newChapter.style, {
-                        // position: 'absolute',
-                        // display: 'block',
-                        width: getPt(Math.min(segmentEnd, chapterNextStart) - startPoint),
-                        left: getPt(startPoint - chapterStart),
-                        'background-color': `rgb(${color}, .4`,
-                     });
-                     // chapterEl.style.position = 'relative';
-                     chapterEl.append(newChapter);
-                  }
-               });
-            });
-
-      }
-
-      // "r, g, b" of a category: the color chosen in the options or the default one
       function getSegmentColor(category = required()) {
          let color = user_settings[`sponsor_block_color_${category}`];
          if (color) {
@@ -1003,7 +965,7 @@ window.nova_plugins.push({
          label: 'Show segments on the seekbar',
          type: 'checkbox',
          checked: true,
-         title: 'Marks where the segments are, in the colors below',
+         title: 'Marks where the segments are, in the colors below. To see them all the time, also turn on "Float player progress bar"',
       },
       sponsor_block_undo: {
          _tagName: 'input',

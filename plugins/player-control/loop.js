@@ -58,7 +58,8 @@ window.nova_plugins.push({
             //    opacity: .5,
             //    'min-width': getComputedStyle(container).width || '48px', // fix if has chapters
             // });
-            btn.title = 'Repeat';
+            btn.setAttribute('tooltip', 'Repeat the video');
+            btn.setAttribute('aria-label', 'Repeat the video');
             // btnPopup.setAttribute('aria-label','');
             // btn.innerHTML =
             //    `<svg viewBox="-6 -6 36 36" height="100%" width="100%">

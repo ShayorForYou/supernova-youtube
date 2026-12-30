@@ -59,6 +59,7 @@ const PAGE_SCRIPTS = {
       "thumbs-watch-later": "plugins/thumbs/watch-later.js",
       "thumbs-grid-count": "plugins/thumbs/row-count.js",
       "thumbs-title-lang": "plugins/thumbs/title-lang.js",
+      "smooth-mode": "plugins/other/smooth-mode.js",
       "scrollbar-hide": "plugins/other/scrollbar-hide.js",
       "page-title-time": "plugins/other/title-time.js",
       "channel-trailer-stop-preload": "plugins/other/channel-trailer-stop.js",

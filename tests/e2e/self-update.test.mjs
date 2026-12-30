@@ -47,6 +47,7 @@ before(async () => {
    await context.exposeFunction('diskRemove', file => rm(path.join(folder, file)));
    await context.exposeFunction('github', url => {
       if (isOffline) return null;
+      if (url == 'https://shayorforyou.github.io/supernova-youtube/latest.json') return { json: { version: latest } };
       if (url.startsWith('https://api.github.com/')) {
          return { json: { tag_name: 'v' + latest, body: NOTES, assets: [{ name: `supernova-youtube-v${NEXT}.zip`, digest }] } };
       }
@@ -99,7 +100,7 @@ test('"Check for updates" in the settings works when the reminder is turned off'
    const current = await worker.evaluate(() => chrome.runtime.getManifest().version);
    await browser.setSettings({ disable_update_check: true });
    await worker.evaluate(() => UpdateCheck.check()); // the one of the page opened by the install
-   await worker.evaluate(() => chrome.storage.local.remove('update_check'));
+   await worker.evaluate(() => chrome.storage.local.remove(['update_check', 'update_notes']));
 
    const page = await context.newPage();
    await page.goto(optionsUrl.replace('tab-plugins', 'tab-other'));

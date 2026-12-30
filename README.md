@@ -54,7 +54,10 @@ Everything on one page, with search and a note on what each tweak does.
 - Player that stays in view while you scroll
 - Block videos by title or channel
 - Sort playlists by date, views, length, title or channel, or play them in reverse
+- Subtitles you can drag, resize and search
+- Preload: load the next minutes of the video, or as much as fits, without skipping
 - Listen only: hide the picture to save battery and data
+- Smooth mode: smoother scrolling on pages with many comments
 - Screenshot, loop and picture-in-picture buttons
 
 ## Good to know

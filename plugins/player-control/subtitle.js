@@ -13,7 +13,7 @@ window.nova_plugins.push({
    // 'title:zh': '双语字幕',
    id: 'subtitle',
    title: 'Custom subtitle',
-   desc: "Changes the look of subtitles",
+   desc: 'Subtitles in your own style: drag them anywhere, change the size, search and copy the whole text',
    // 'title:zh': '',
    // 'title:ja': '',
    // 'title:ko': '',
@@ -31,851 +31,634 @@ window.nova_plugins.push({
    section: 'player-control',
    // desc: '',
    _runtime: user_settings => {
-      let assemblyPart1, assemblyPart2, activeSubEl;
+      const
+         ID = 'nova-subtitle',
+         STORAGE = 'nova-subtitle-place', // the place and the size of the text
+         SNAP_PX = 14, // the distance to the middle where the text sticks to it
+         isDraggable = Boolean(user_settings.subtitle_draggable),
+         numberOr = (value, byDefault) => (value === '' || value == null || isNaN(value)) ? byDefault : +value;
 
-
-      // download
-      // alt - https://greasyfork.org/en/scripts/516645-youtube-enhancer-subtitle-downloader
-
-      // alt - https://greasyfork.org/en/scripts/508005-youtube-prevent-subtitle-auto-translation
-      if (user_settings.subtitle_auto_translate_disable
-         && window?.localStorage
-         && localStorage.hasOwnProperty('yt-player-caption-sticky-language')
-      ) {
-         localStorage.removeItem('yt-player-caption-sticky-language');
+      // https://greasyfork.org/en/scripts/508005-youtube-prevent-subtitle-auto-translation
+      if (user_settings.subtitle_auto_translate_disable) {
+         try { localStorage.removeItem('yt-player-caption-sticky-language'); }
+         catch { /* no access */ }
       }
 
-      const LANGS = Array.isArray(user_settings.subtitle_langs)
-         ? user_settings.subtitle_langs
-         : [user_settings.subtitle_langs || document.documentElement.lang || navigator.language]; // follow the language used in YouTube page
+      const CHOSEN_LANGS = [user_settings.subtitle_langs || []].flat().filter(Boolean);
+      const LANGS = (CHOSEN_LANGS.length || user_settings.subtitle_auto_translate_disable)
+         ? CHOSEN_LANGS
+         : [document.documentElement.lang || navigator.language]; // follow the language used in YouTube page
+      const baseLang = code => String(code || '').toLowerCase().split('-')[0];
+      const isWanted = code => LANGS.some(lang => baseLang(lang) === baseLang(code));
 
-      // NOVA.waitSelector('#ytd-player #container #movie_player video') // Solution 1. Placement Position
-      NOVA.waitSelector('#movie_player video') // Solution 2. Placement Position
-         .then(video => {
-            const subtitlesWrapper = Subtitle.create();
+      let
+         lines = [], // [{ start, end, text }]
+         isRolling, // made by YouTube, a few words at a time: the line before stays on the screen
+         activeIdx,
+         loadedUrl, // of the last subtitles
+         loadedFor, // id of the video
+         ui, video;
 
-            if (user_settings.subtitle_draggable) {
-               const makeDraggable = new NOVA.Draggable(movie_player);
-               makeDraggable.init(subtitlesWrapper);
-            }
+      NOVA.waitSelector('#movie_player video')
+         .then(element => {
+            video = element;
+            ui = createUI();
+            if (lines.length) showSubtitles(); // came before the player was found
 
-            // video.addEventListener('loadeddata', () => subtitlesRoot.textContent = '');
-
-            video.addEventListener('timeupdate', () => Subtitle.update(video.currentTime));
-            video.addEventListener('seeking', () => {
-               Subtitle.updateLastSubtitleIdx = -1;
-               Subtitle.update(video.currentTime);
+            video.addEventListener('timeupdate', () => update());
+            video.addEventListener('seeking', () => update());
+            video.addEventListener('loadeddata', () => {
+               if (loadedFor && loadedFor !== getVideoId()) setSubtitles([]); // of the previous video
             });
 
-            // on subtitles toggle
             NOVA.waitSelector('.ytp-subtitles-button')
-               .then(caption_btn => {
-                  // Create a new MutationObserver instance
-                  new MutationObserver((mutations) => {
-                     mutations.forEach((mutation) => {
-                        // console.debug('', mutation.type, mutation.attributeName);
-                        if (mutation.type === 'attributes'
-                           // && mutation.attributeName === 'aria-pressed'
-                        ) {
-                           Subtitle.updateSubtitlesVisibility();
-                        }
-                     });
-                  })
-                     .observe(caption_btn, {
-                        attributes: true,
-                        // attributeFilter: ['aria-pressed'],
-                     });
-
-                  // function checkCaptionState() {
-                  //    const captionsBtn = document.querySelector('.ytp-subtitles-button');
-                  //    return captionsBtn.classList.contains('ytp-button-active');
-                  //    return captionsBtn.getAttribute('aria-pressed') === 'true';
-                  // }
-               });
-
-            // function renderCue(cue, idx) {
-            //    const template = createVTTCueTemplate(cue);
-            //    // subtitlesRoot.append(template.cloneNode(true));
-            //    const subtitleElements = document.querySelectorAll('.subtitle');
-            //    // subtitleElements[idx].classList.replace('inactive', 'active');
-            //    subtitleElements[idx + 1]?.remove(); // remove temp next
-            //    subtitleElements[idx - 1]?.classList.add('unfocus'); // prev
-            //    subtitlesRoot.append(template); // curr
-            //    subtitlesRoot.append(createVTTCueTemplate(subtitlesData[idx + 1])); // temp next
-            //    subtitleElements[idx + 1]?.classList.add('unfocus'); // next
-
-            //    // hide old
-            //    if (subtitleElements.length > 3) {
-            //       for (let i = 0; i < subtitleElements.length - 3; i++) {
-            //          //  element.removeChild(element.firstChild);
-            //          subtitleElements[i]?.classList.replace('active', 'inactive');
-            //       }
-            //    }
-            // }
-
-            // function renderCue(cue, idx) {
-            //    const template = createVTTCueTemplate(cue);
-            //    const subtitlesRoot = document.querySelector('.cue-container');
-            //    const subtitleElements = Array.from(subtitlesRoot.children);
-
-            //    // Remove 'unfocus' class from current cue if it exists
-            //    subtitleElements[idx]?.classList.remove('unfocus');
-
-            //    // Add 'unfocus' class to prev and next cues, without duplicating the next cue
-            //    subtitleElements[idx - 1]?.classList.add('unfocus'); // prev
-
-            //    // Append new cue at the end of the container
-            //    // subtitlesRoot.append(template);
-
-            //    // Scroll to show current cue if it's not already visible
-            //    const currentCueRect = template.getBoundingClientRect();
-            //    const containerRect = subtitlesRoot.getBoundingClientRect();
-            //    if (currentCueRect.top < containerRect.top || currentCueRect.bottom > containerRect.bottom) {
-            //       subtitlesRoot.scrollTop = currentCueRect.top - containerRect.top;
-            //       // scrollToElement(template);
-            //    }
-
-            //    // Remove old cues that are no longer visible
-            //    while (subtitleElements.length > 3 && subtitleElements[0].getBoundingClientRect().top < 0) {
-            //       subtitlesRoot.remove(subtitleElements.shift());
-            //    }
-            // }
-
-            // function createVTTCueTemplate(cue) {
-            //    // console.debug('cue', cue);
-            //    const template = document.createElement('div');
-            //    template.classList.add('subtitle', 'active');
-            //    // template.textContent = cue.segs[0].utf8; // regular text
-            //    template.innerHTML = NOVA.createSafeHTML(convertMarkdown(cue.text)); // md
-            //    return template;
-            // }
+               .then(button => new MutationObserver(updateVisibility).observe(button, { attributes: true }));
          });
 
-      const Subtitle = {
-         // subtitlesData:
-         //    [
-         //       {
-         //          start, // sec
-         //          duration, // sec
-         //          parts: {
-         //             text,
-         //             offset,
-         //          },
-         //       },
-         //       ...
-         //    ],
+      // ---------- data ----------
 
-         SELECTOR_PREFIX: 'nova-subtitle',
-         SELECTOR_ID: `nova-subtitle-wrapper`, // `${Subtitle.SELECTOR_PREFIX}-wrapper`,
+      function getVideoId() {
+         return movie_player.getVideoData?.()?.video_id || NOVA.queryURL.get('v');
+      }
 
-         create() {
-            NOVA.css.push(
-               `#ytp-caption-window-container {
-                  display: none;
+      const originalOpen = XMLHttpRequest.prototype.open;
+      XMLHttpRequest.prototype.open = function (method, url, ...rest) {
+         if (String(url).includes('/api/timedtext')) {
+            const address = new URL(url, location.href).href;
+            this.addEventListener('load', () => {
+               if (this.status !== 200) return;
+               // of the asked language, or translated by YouTube to it
+               const lang = NOVA.queryURL.get('tlang', address) || NOVA.queryURL.get('lang', address);
+               let json;
+               try {
+                  json = (this.responseType === 'json') ? this.response : JSON.parse(this.responseText);
+               } catch {
+                  return; // another format or an empty answer: the player shows its own subtitles
                }
+               if (!LANGS.length || isWanted(lang)) return setSubtitles(json.events, address);
 
-               #${this.SELECTOR_ID} {
-                  display: none;
-                  position: absolute;
-                  left: 50%;
-                  transform: translate(-50%, 0);
-                  bottom: ${user_settings['player-float-progress-bar'] ? +user_settings.player_float_progress_bar_height : 0}px;
-                  --zIndex: ${1 + Math.max(
-                  NOVA.css.get('.ytp-chrome-bottom', 'z-index'),
-                  NOVA.css.get('.ytp-progress-bar', 'z-index'),
-                  // NOVA.css.get('#masthead-container', 'z-index'), // on moving
-                  58)};
-                  z-index: var(--zIndex);
-               }
+               loadSubtitles(translated(address, LANGS[0]))
+                  .then(isLoaded => isLoaded || setSubtitles(json.events, address));
+            }, { once: true });
+         }
+         return originalOpen.call(this, method, url, ...rest);
+      };
 
-               /* Solution 1. Placement Position */
-               #movie_player:has(.ytp-chrome-bottom:hover) ~ #${this.SELECTOR_ID} {
-                  z-index: -1;
-               }
-               /* Solution 2. Placement Position */
-               .ytp-chrome-bottom:hover ~ #${this.SELECTOR_ID} {
-                  opacity: .35;
-                  z-index: calc(var(--zIndex) - 2);
-               }
+      function translated(address, lang) {
+         return NOVA.queryURL.set({ fmt: 'json3', tlang: lang === 'zh' ? 'zh-Hans' : lang }, address);
+      }
 
-               .${this.SELECTOR_PREFIX}-buttons-container {
-                  position: absolute;
-                  right: 0;
-                  top: 0;
-                  transform: translate(0%, -100%);
-                  display: none;
-                  gap: .5em;
-               }
-               #${this.SELECTOR_ID}:hover .${this.SELECTOR_PREFIX}-buttons-container {
-                  height: 1.6em;
-               }
-               #${this.SELECTOR_ID}:hover .${this.SELECTOR_PREFIX}-buttons-container,
-               .${this.SELECTOR_PREFIX}-buttons-container:has(>input[type=search]:focus) {
-                  display: flex;
-               }
-               .${this.SELECTOR_PREFIX}-buttons-container button,
-               .${this.SELECTOR_PREFIX}-buttons-container span {
-                  cursor: pointer;
-               }
-               .${this.SELECTOR_PREFIX}-buttons-container input[type=search] {
-                  width: 8em;
-               }
+      async function loadSubtitles(address) {
+         try {
+            const { events } = await (await fetch(address)).json();
+            setSubtitles(events, address);
+            return true;
+         } catch (err) {
+            console.error('Failed to load subtitles:', err);
+         }
+      }
 
-               .subtitle {
-                  margin: 0 .2em;
-                  transition1: transform .3s ease-in-out;
-               }
-               .subtitle.active {
-                  display1: block;
-               }
-               .subtitle.inactive {
-                  display1: none;
-                  color: whitesmoke;
-                  opacity: .6;
-               }
-               .subtitle.unfocus {
-                  color: lightslategray;
-                  /* opacity: .6; */
-               }
+      function setSubtitles(events, address) {
+         lines = parse(events || []);
+         isRolling = Boolean(events?.some(event => event.aAppend));
+         loadedUrl = address || loadedUrl;
+         loadedFor = lines.length ? getVideoId() : null;
+         activeIdx = undefined;
+         if (ui) showSubtitles();
+      }
 
-               .subtitle i, .subtitle em {
-                  color: lightskyblue;
-               }
-               .subtitle .mention {
-                  font-style: italic;
-                  color: coral;
-               }
-               .subtitle .music {
-                  font-style: italic;
-                  color: khaki;
-               }
-               .subtitle a {
-                  color: #3ea6ff;
-               }
-
-               .nova-subtitles-text-container {
-                  overflow-y: hidden;
-                  max-height: 5em;
-
-                  color: ${user_settings.subtitle_color || '#fff'};
-                  background-color: rgba(0, 0, 0, ${+user_settings.subtitle_transparent || .5});
-                  padding: 5px;
-                  /* font-size: calc(5px * ${+user_settings.subtitle_font_size || 1}); */
-                  font-size: ${+user_settings.subtitle_font_size || 1}em;
-                  ${user_settings.subtitle_bold
-                  ? `text-shadow: rgb(0, 0, 0) 0 0 .1em,
-                     rgb(0, 0, 0) 0 0 .2em,
-                     rgb(0, 0, 0) 0 0 .4em`
-                  : ''};
-               }
-               #${this.SELECTOR_ID}:hover .nova-subtitles-text-container {
-                  overflow-y: auto;
-               }
-
-               a.${this.SELECTOR_PREFIX}-time {
-                  cursor: pointer;
-                  ${user_settings.subtitle_show_time ? '' : 'display: none'};
-                  color: ghostwhite;
-                  margin-right: .3em;
-               }
-               #${this.SELECTOR_ID}:hover a.${this.SELECTOR_PREFIX}-time {
-                  display: revert;
-               }
-               a.${this.SELECTOR_PREFIX}-time:hover {
-                  text-decoration: underline;
-               }`);
-
-            const subtitlesWrapper = document.createElement('div');
-            subtitlesWrapper.id = this.SELECTOR_ID;
-            // stupid attempt to prevent video playback when dragging
-            // subtitlesWrapper.addEventListener('click', evt => {
-            //    evt.preventDefault();
-            // });
-
-            const subtitlesTextContainer = document.createElement('div');
-            subtitlesTextContainer.id = `${this.SELECTOR_PREFIX}-container`;
-            subtitlesTextContainer.className = 'nova-subtitles-text-container';
-            // loading msg
-            const pre = document.createElement('pre');
-            pre.textContent = 'Loading data...';
-            subtitlesTextContainer.append(pre);
-
-            const buttonsContainer = document.createElement('div');
-            buttonsContainer.className = `${this.SELECTOR_PREFIX}-buttons-container`;
-
-            // search
-            const searchInput = document.createElement('input');
-            searchInput.setAttribute('type', 'search');
-            searchInput.setAttribute('placeholder', 'Filter');
-            // Object.assign(searchInput.style, {
-            //    padding: '.4em .6em',
-            //    // border: 0,
-            //    // 'border-radius': '4px',
-            //    'margin-bottom': '1.5em',
-            // });
-
-            // Solution 1. Placement Position
-            document.addEventListener('keydown', evt => {
-               // if (!evt.isTrusted || !evt.target.matches('input')) return;
-               if (evt.isTrusted && evt.target.isSameNode(searchInput)) {
-                  evt.preventDefault();
-                  evt.stopPropagation();
-                  // evt.stopImmediatePropagation();
-               }
-            }, { capture: true });
-            // Solution 2. Placement Position
-            ['change', 'keyup'].forEach(evt => {
-               searchInput.addEventListener(evt, function () {
-                  NOVA.searchFilterHTML({
-                     'keyword': this.value,
-                     'search_selectors': '.nova-subtitles-text-container .subtitle',
-                     'filter_selector': '.nova-subtitle-text',
-                     'highlight_class': 'nova-mark-text',
-                  });
-               });
+      // Codes of subtitle files (SRT, WebVTT, ASS) that the author uploaded as a part of the text:
+      // "<b>text</b>" - https://youtu.be/qMepRe7YbeM. Only the known ones: "<laughs>", "<3" and "a < b" are text
+      function removeMarkup(text) {
+         const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', lrm: '', rlm: '' };
+         return text
+            .replace(/<\s*br\s*\/?\s*>/gi, '\n')
+            // the translation of YouTube adds spaces: "</ b>"
+            .replace(/<\s*\/?\s*(?:b|i|u|s|em|strong|strike|font|span|small|big|p|div|c|v|ruby|rt|rp|lang)\s*\/?\s*>/gi, '')
+            .replace(/<\s*(?:b|i|u|s|em|strong|font|span|p|div)\s+[\w-]+\s*=[^<>]*>/gi, '') // <font color="red">
+            .replace(/<(?:[biucv]|ruby|rt|lang)\.[\w.-]+(?:\s[^<>]*)?>|<v\s[^<>]+>|<lang\s[\w-]+>|<(?:\d+:)?\d\d:\d\d\.\d{3}>/g, '') // WebVTT
+            .replace(/\{\\[^{}]*\}/g, '') // ASS: {\an8}
+            // after the tags, once: a tag written as "&lt;b&gt;" is text
+            .replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|(amp|lt|gt|quot|apos|nbsp|lrm|rlm));/gi, (code, dec, hex, name) => {
+               if (name) return ENTITIES[name.toLowerCase()];
+               const char = dec ? +dec : parseInt(hex, 16);
+               return char && char <= 0x10FFFF ? String.fromCodePoint(char) : code;
             });
-            // clear search-box
-            searchInput.addEventListener('dblclick', () => {
-               searchInput.value = '';
-               searchInput.dispatchEvent(new Event('change'));
-            });
+      }
 
-            // copy
-            // alt - https://greasyfork.org/en/scripts/500083-quick-copy-youtube-subtitles
-            // const copyBtn = document.createElement('button');
-            const copyBtn = document.createElement('span');
-            if (navigator.clipboard?.write) {
-               // copyBtn.textContent = 'Copy';
-               // copyBtn.innerHTML = NOVA.createSafeHTML(
-               //    `<svg viewBox="0 0 52 52" width="100%" height="100%">
-               //       <g fill="currentColor">
-               //          <path d="M44,2H18c-2.2,0-4,1.8-4,4v2h24c2.2,0,4,1.8,4,4v28h2c2.2,0,4-1.8,4-4V6C48,3.8,46.2,2,44,2z" />
-               //          <path d="M38,16c0-2.2-1.8-4-4-4H8c-2.2,0-4,1.8-4,4v30c0,2.2,1.8,4,4,4h26c2.2,0,4-1.8,4-4V16z M20,23 c0,0.6-0.4,1-1,1h-8c-0.6,0-1-0.4-1-1v-2c0-0.6,0.4-1,1-1h8c0.6,0,1,0.4,1,1V23z M28,39c0,0.6-0.4,1-1,1H11c-0.6,0-1-0.4-1-1v-2 c0-0.6,0.4-1,1-1h16c0.6,0,1,0.4,1,1V39z M32,31c0,0.6-0.4,1-1,1H11c-0.6,0-1-0.4-1-1v-2c0-0.6,0.4-1,1-1h20c0.6,0,1,0.4,1,1V31z" />
-               //       </g>
-               //    </svg>`);
-               copyBtn.append((function createSvgIcon() {
-                  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-                  svg.setAttribute('width', '100%');
-                  svg.setAttribute('height', '100%');
-                  svg.setAttribute('viewBox', '0 0 52 52');
+      function parse(events) {
+         const result = [];
+         for (const { segs, tStartMs, dDurationMs } of events) {
+            const text = removeMarkup((segs || []).map(seg => seg.utf8 || '').join(''))
+               .replace(/[\u034f\u200B-\u200D\uFEFF\u200E\u200F]/g, '') // invisible characters
+               .replace(/[^\S\n]+/g, ' ')
+               .split('\n').map(row => row.trim()).filter(Boolean).join('\n');
+            if (!text || !dDurationMs) continue;
 
-                  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-                  g.setAttribute('fill', 'currentColor');
-
-                  const path1 = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-                  path1.setAttribute('d', 'M44,2H18c-2.2,0-4,1.8-4,4v2h24c2.2,0,4,1.8,4,4v28h2c2.2,0,4-1.8,4-4V6C48,3.8,46.2,2,44,2z');
-
-                  const path2 = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-                  path2.setAttribute('d', 'M38,16c0-2.2-1.8-4-4-4H8c-2.2,0-4,1.8-4,4v30c0,2.2,1.8,4,4,4h26c2.2,0,4-1.8,4-4V16z M20,23 c0,0.6-0.4,1-1,1h-8c-0.6,0-1-0.4-1-1v-2c0-0.6,0.4-1,1-1h8c0.6,0,1,0.4,1,1V23z M28,39c0,0.6-0.4,1-1,1H11c-0.6,0-1-0.4-1-1v-2 c0-0.6,0.4-1,1-1h16c0.6,0,1,0.4,1,1V39z M32,31c0,0.6-0.4,1-1,1H11c-0.6,0-1-0.4-1-1v-2c0-0.6,0.4-1,1-1h20c0.6,0,1,0.4,1,1V31z');
-
-                  g.append(path1, path2);
-                  svg.append(g);
-
-                  return svg;
-               })());
-
-               // copyBtn.title = 'Like for summarize';
-               copyBtn.title = 'Copy';
-               copyBtn.addEventListener('click', () => {
-                  navigator.clipboard.writeText(
-                     [...document.querySelectorAll(`.${this.SELECTOR_PREFIX}-text`)]
-                        .map(el => el.innerText).join('\n')
-                  )
-                     .then(() => NOVA.showOSD({ message: 'Screenshot copied to clipboard', source: 'subtitle' }))
-                     .catch(error => {
-                        console.error('Failed to copy to clipboard:\n', error);
-                        // Failed to copy to clipboard. NotAllowedError: Failed to execute 'write' on 'Clipboard': Document is not focused
-                        if (error.name === 'NotAllowedError') {
-                           alert('Clipboard access denied. Tab context is not focused');
-                        }
-                        NOVA.showOSD({ message: 'Failed to copy screenshot', source: 'subtitle' });
-                     });
-               });
+            const
+               start = tStartMs / 1000,
+               previous = result.at(-1);
+            // two texts at the same time: one under the other
+            if (previous && previous.start === start) {
+               previous.text += '\n' + text;
+               previous.end = Math.max(previous.end, start + dDurationMs / 1000);
+               continue;
             }
+            // https://youtu.be/X0ylty8OBbY?t=12, https://youtu.be/9EvbqxBUG_c?t=59
+            if (previous && previous.end > start) previous.end = start;
+            result.push({ start, end: start + dDurationMs / 1000, text });
+         }
+         return result;
+      }
 
-            // langs
-            const selectLang = document.createElement('select');
-            const isoLangs = {
-               af: { name: 'Afrikaans', nativeName: 'Afrikaans' }, sq: { name: 'Albanian', nativeName: 'Shqip' }, ar: { name: 'Arabic', nativeName: 'العربية' }, az: { name: 'Azerbaijani', nativeName: 'azərbaycan dili' }, eu: { name: 'Basque', nativeName: 'euskara' }, bn: { name: 'Bengali', nativeName: 'বাংলা' }, be: { name: 'Belarusian', nativeName: 'Беларуская' }, bg: { name: 'Bulgarian', nativeName: 'български език' }, ca: { name: 'Catalan; Valencian', nativeName: 'Català' }, zh: { name: 'Chinese', nativeName: '中文 (Zhōngwén), 汉语, 漢語' }, hr: { name: 'Croatian', nativeName: 'hrvatski' }, cs: { name: 'Czech', nativeName: 'česky, čeština' }, da: { name: 'Danish', nativeName: 'dansk' }, nl: { name: 'Dutch', nativeName: 'Nederlands, Vlaams' }, en: { name: 'English', nativeName: 'English' }, eo: { name: 'Esperanto', nativeName: 'Esperanto' }, et: { name: 'Estonian', nativeName: 'eesti, eesti keel' }, tl: { name: 'Tagalog', nativeName: 'Wikang Tagalog, ᜏᜒᜃᜅ᜔ ᜆᜄᜎᜓᜄ᜔' }, fi: { name: 'Finnish', nativeName: 'suomi, suomen kieli' }, fr: { name: 'French', nativeName: 'français, langue française' }, gl: { name: 'Galician', nativeName: 'Galego' }, ka: { name: 'Georgian', nativeName: 'ქართული' }, de: { name: 'German', nativeName: 'Deutsch' }, el: { name: 'Greek', nativeName: 'Ελληνικά' }, gu: { name: 'Gujarati', nativeName: 'ગુજરાતી' }, ht: { name: 'Haitian Creole', nativeName: 'Kreyòl ayisyen' }, iw: { name: 'Hebrew', nativeName: 'עברית' }, hi: { name: 'Hindi', nativeName: 'हिन्दी, हिंदी' }, hu: { name: 'Hungarian', nativeName: 'Magyar' }, is: { name: 'Icelandic', nativeName: 'Íslenska' }, id: { name: 'Indonesian', nativeName: 'Bahasa Indonesia' }, ga: { name: 'Irish', nativeName: 'Gaeilge' }, it: { name: 'Italian', nativeName: 'Italiano' }, ja: { name: 'Japanese', nativeName: '日本語 (にほんご／にっぽんご)' }, kn: { name: 'Kannada', nativeName: 'ಕನ್ನಡ' }, ko: { name: 'Korean', nativeName: '한국어 (韓國語), 조선말 (朝鮮語)' }, la: { name: 'Latin', nativeName: 'latine, lingua latina' }, lv: { name: 'Latvian', nativeName: 'latviešu valoda' }, lt: { name: 'Lithuanian', nativeName: 'lietuvių kalba' }, mk: { name: 'Macedonian', nativeName: 'македонски јазик' }, ms: { name: 'Malay', nativeName: 'bahasa Melayu, بهاس ملايو‎' }, mt: { name: 'Maltese', nativeName: 'Malti' }, no: { name: 'Norwegian', nativeName: 'Norsk bokmål' }, fa: { name: 'Persian', nativeName: 'فارسی' }, pl: { name: 'Polish', nativeName: 'polski' }, pt: { name: 'Portuguese', nativeName: 'Português' }, ro: { name: 'Romanian, Moldavian', nativeName: 'română' }, ru: { name: 'Russian', nativeName: 'русский язык' }, sr: { name: 'Serbian', nativeName: 'српски језик' }, sk: { name: 'Slovak', nativeName: 'slovenčina' }, sl: { name: 'Slovenian', nativeName: 'slovenščina' }, es: { name: 'Spanish', nativeName: 'español, castellano' }, sw: { name: 'Swahili', nativeName: 'Kiswahili' }, sv: { name: 'Swedish', nativeName: 'svenska' }, ta: { name: 'Tamil', nativeName: 'தமிழ்' }, te: { name: 'Telugu', nativeName: 'తెలుగు' }, th: { name: 'Thai', nativeName: 'ไทย' }, tr: { name: 'Turkish', nativeName: 'Türkçe' }, uk: { name: 'Ukrainian', nativeName: 'українська' }, ur: { name: 'Urdu', nativeName: 'اردو' }, vi: { name: 'Vietnamese', nativeName: 'Tiếng Việt' }, cy: { name: 'Welsh', nativeName: 'Cymraeg' }, yi: { name: 'Yiddish', nativeName: 'ייִדיש' }
-            };
-            Object.entries(isoLangs).forEach(([code, lang]) => {
-               const availableLangs = YoutubeSubtitle.getSubtitlesList()?.find(item => item.code === code);
+      // ---------- on the screen ----------
 
-               if (!availableLangs && !LANGS.includes(code)) return;
+      function showSubtitles() {
+         ui.transcript.textContent = '';
+         if (ui.root.classList.contains('open')) renderTranscript();
+         renderLanguages();
+         updateVisibility();
+         update();
+      }
 
+      function updateVisibility() {
+         // the subtitles of the player are hidden only if there is something to show instead of them
+         movie_player.classList.toggle(ID + '-on', Boolean(lines.length && movie_player.isSubtitlesOn?.() !== false));
+      }
+
+      function update() {
+         if (!ui || !lines.length) return;
+         const
+            time = video.currentTime,
+            idx = lines.findLastIndex(line => time >= line.start && time < line.end);
+         if (idx === activeIdx) return;
+         activeIdx = idx;
+
+         ui.lines.textContent = '';
+         if (idx !== -1) {
+            const previous = isRolling && lines[idx - 1];
+            if (previous && lines[idx].start - previous.end < 1) ui.lines.append(createText(previous, 'previous'));
+            ui.lines.append(createText(lines[idx], 'active'));
+         }
+         ui.root.classList.toggle('empty', idx === -1);
+         place();
+
+         if (ui.root.classList.contains('open')) markInTranscript();
+      }
+
+      function createText({ start, text }, className) {
+         const el = document.createElement('div');
+         el.className = `${ID}-line ${className}`;
+         if (user_settings.subtitle_show_time && className != 'previous') el.append(createTime(start));
+         const body = document.createElement('span');
+         body.className = `${ID}-text`;
+         body.innerHTML = NOVA.createSafeHTML(format(text));
+         el.append(body);
+         return el;
+      }
+
+      function createTime(start) {
+         const time = document.createElement('span');
+         time.className = `${ID}-time`;
+         time.textContent = NOVA.formatTime.HMS.digit(start);
+         return time;
+      }
+
+      function format(text) {
+         return text
+            // the text comes from the author of the video: it must not become a part of the page
+            .replace(/[&<>"]/g, char => `&#${char.charCodeAt(0)};`)
+            .replace(/\[\s?__\s?\]/g, '&block;&block;&block;') // swear words "[ __ ]"
+            .replace(/(\([^()]+\)|\[[^[\]]+\])/g, '<i class="note">$1</i>') // "(text)", "[ words ]"
+            .replace(/(♪[^♪]+♪)/g, '<i class="music">$1</i>') // "♪song♪"
+            .replace(/^-\s*/gm, '– '); // direct speech
+      }
+
+      function renderTranscript() {
+         if (ui.transcript.childElementCount) return;
+         const list = document.createDocumentFragment();
+         lines.forEach((line, idx) => {
+            const row = document.createElement('div');
+            row.className = `${ID}-row`;
+            row.dataset.idx = idx;
+            const text = document.createElement('span');
+            text.innerHTML = NOVA.createSafeHTML(format(line.text.replaceAll('\n', ' ')));
+            row.append(createTime(line.start), text);
+            list.append(row);
+         });
+         ui.transcript.append(list);
+         filterTranscript();
+         markInTranscript();
+      }
+
+      function markInTranscript() {
+         ui.transcript.querySelector('.active')?.classList.remove('active');
+         const row = ui.transcript.children[activeIdx];
+         if (!row) return;
+         row.classList.add('active');
+         // not under the pointer: the list is being read
+         if (!ui.transcript.matches(':hover')) {
+            ui.transcript.scrollTop = row.offsetTop - (ui.transcript.clientHeight - row.offsetHeight) / 2;
+         }
+      }
+
+      function filterTranscript() {
+         const query = ui.search.value.trim().toLowerCase();
+         for (const row of ui.transcript.children) {
+            row.hidden = Boolean(query) && !lines[row.dataset.idx].text.replaceAll('\n', ' ').toLowerCase().includes(query);
+         }
+      }
+
+      function renderLanguages() {
+         const
+            tracks = movie_player.getPlayerResponse?.()?.captions?.playerCaptionsTracklistRenderer?.captionTracks || [],
+            names = new Intl.DisplayNames([document.documentElement.lang || 'en'], { type: 'language', fallback: 'code' }),
+            addOption = (parent, value, label) => {
                const option = document.createElement('option');
-               option.value = code;
-               option.textContent = availableLangs
-                  ? `${availableLangs.language}*`
-                  : lang.name;
-               selectLang.append(option);
-            });
-            selectLang.addEventListener('change', async function () {
-               const responseJson = await YoutubeSubtitle.fetchSubtitle(selectLang.value);
-               Subtitle.subtitlesData = YoutubeSubtitle.parse(responseJson.events);
-               Subtitle.updateSubtitlesVisibility();
-               Subtitle.render();
-            });
+               option.value = value;
+               option.textContent = label;
+               parent.append(option);
+            };
 
-            // const languages = [
-            //    { label: 'English', url: 'http://example.com/subtitle1' },
-            // ];
-            // function createDropdown(languages, videoTitle) {
-            //    const dropdown = document.createElement('div');
-            //    dropdown.className = 'subtitle-dropdown';
+         ui.lang.textContent = '';
+         tracks.forEach((track, idx) => addOption(ui.lang, 'track:' + idx, track.name?.simpleText || track.name?.runs?.[0]?.text || track.languageCode));
+         if (CHOSEN_LANGS.length) {
+            const group = document.createElement('optgroup');
+            group.label = 'Translate to';
+            CHOSEN_LANGS.forEach(lang => addOption(group, 'to:' + lang, names.of(lang)));
+            ui.lang.append(group);
+         }
+         ui.lang.hidden = !ui.lang.options.length;
 
-            //    const titleDiv = document.createElement('div');
-            //    titleDiv.className = 'subtitle-dropdown-title';
-            //    titleDiv.textContent = `Download Subtitles (${languages.length})`;
-            //    dropdown.append(titleDiv);
+         if (loadedUrl) {
+            const
+               translation = NOVA.queryURL.get('tlang', loadedUrl),
+               lang = NOVA.queryURL.get('lang', loadedUrl),
+               kind = NOVA.queryURL.get('kind', loadedUrl) || '',
+               idx = tracks.findIndex(track => track.languageCode === lang && (track.kind || '') === kind);
+            ui.lang.value = translation
+               ? 'to:' + CHOSEN_LANGS.find(code => baseLang(code) === baseLang(translation))
+               : 'track:' + idx;
+         }
 
-            //    languages.forEach((lang) => {
-            //       const option = document.createElement('div');
-            //       option.className = 'subtitle-option';
-            //       option.dataset.url = lang.url;
-            //       option.textContent = lang.label;
-            //       dropdown.append(option);
-            //    });
-
-            //    return dropdown;
-            // }
-
-            buttonsContainer.append(selectLang, navigator.clipboard?.write && copyBtn, searchInput);
-            subtitlesWrapper.append(buttonsContainer, subtitlesTextContainer);
-
-            // document.body.append(subtitlesWrapper);
-            // Solution 1. Placement Position
-            // document.querySelector('#ytd-player #container').append(subtitlesWrapper);
-            // movie_player.after(subtitlesWrapper);
-            // Solution 2. Placement Position
-            movie_player.append(subtitlesWrapper);
-
-            return subtitlesWrapper;
-         },
-
-         render() {
-            const fragment = document.createDocumentFragment();
-
-            this.subtitlesData.forEach((subtitle, idx) => {
-               // const div = document.createElement('span');
-               const subtitleContainer = document.createElement('div');
-               subtitleContainer.classList.add('subtitle', 'inactive');
-               subtitleContainer.setAttribute('data-index', idx);
-
-               const subtitleText = document.createElement('span');
-               subtitleText.className = `${this.SELECTOR_PREFIX}-text`;
-               // regular direct method
-               // subtitleText.innerText = subtitle.text;
-               // subtitleText.innerHTML = NOVA.createSafeHTML(convertMarkdown(subtitle.text));
-               // "parts" method
-               subtitle.parts.forEach((subtitlePart, idx) => {
-                  const subtitleTextPart = document.createElement('span');
-                  subtitleTextPart.className = `${this.SELECTOR_PREFIX}-part`;
-                  subtitleTextPart.setAttribute('part-offset', subtitlePart.offset);
-
-                  // assembly "[__]" from array
-                  if (subtitlePart.text.endsWith('[')
-                     && (assemblyPart1 = subtitle.parts[idx + 1]?.text) && assemblyPart1.includes('__')
-                     && (assemblyPart2 = subtitle.parts[idx + 2]?.text) && assemblyPart2.startsWith(']')
-                  ) {
-                     subtitlePart.text = subtitlePart.text.replace('[', '');
-                     subtitle.parts[idx + 1].text = assemblyPart1.replace('__', '[__]');
-                     // subtitle.parts[idx + 2].text = assemblyPart2.slice(0, -1);
-                     subtitle.parts[idx + 2].text = assemblyPart2.replace(']', '');
-                  }
-
-                  // subtitleText.innerText = subtitlePart.text;
-                  const newText = convertMarkdown(subtitlePart.text);
-                  if (newText) {
-                     subtitleTextPart.innerHTML = NOVA.createSafeHTML(newText + ' ');
-                     subtitleText.append(subtitleTextPart);
-                  }
-               });
-
-               const timeLink = document.createElement('a');
-               timeLink.className = `${this.SELECTOR_PREFIX}-time`;
-               timeLink.href = NOVA.queryURL.set({ 't': Math.trunc(subtitle.start) + 's' });
-               timeLink.textContent = NOVA.formatTime.HMS.digit(subtitle.start);
-               timeLink.title = `Duration: ${NOVA.formatTime.HMS.digit(subtitle.duration)}`;
-               timeLink.addEventListener('click', evt => {
-                  evt.preventDefault();
-                  seekTime(subtitle.start);
-                  // NOVA.updateUrl(NOVA.queryURL.set({ 't': Math.trunc(subtitle.start) + 's' }));
-
-
-                  function seekTime(sec) {
-                     // in embed does not have "movie_player.seekBy"
-                     if (typeof movie_player.seekBy === 'function') {
-                        movie_player.seekTo(sec);
-                     }
-                     // for embed
-                     else if (NOVA.videoElement) {
-                        NOVA.videoElement.currentTime = sec;
-                     }
-                     else {
-                        const errorText = '[time-jump] > "seekTime" detect player error';
-                        console.error(errorText);
-                        throw errorText;
-                     }
-                  }
-               });
-
-               subtitleContainer.append(timeLink, subtitleText);
-               fragment.append(subtitleContainer);
-            });
-
-            const subtitlesTextContainer = document.getElementById(`${Subtitle.SELECTOR_PREFIX}-container`);
-            subtitlesTextContainer.textContent = '';
-            subtitlesTextContainer.append(fragment);
-
-
-            function convertMarkdown(str) {
-               return str
-                  // Convert headers
-                  // .replace(/^# (.+)$/gm, '<h1>$1</h1>')
-                  // .replace(/^## (.+)$/gm, '<h2>$1</h2>')
-                  // .replace(/^### (.+)$/gm, '<h3>$1</h3>')
-                  // .replace(/^#### (.+)$/gm, '<h4>$1</h4>')
-                  // .replace(/^##### (.+)$/gm, '<h5>$1</h5>')
-                  // .replace(/^###### (.+)$/gm, '<h6>$1</h6>')
-
-                  // Convert bold and italic
-                  // .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-                  // .replace(/\*([^*]+)\*/g, '<em>$1</em>')
-
-                  .replace(/(\([^*]+\))/g, '<font class="mention">$1</font>') // mention "(text)"
-                  // swear words "[ __ ]"
-                  // .replace(/((\[(\s)?__(\s)?\]))/g, '[REDACTED]')
-                  .replace(/((\[(\s)?__(\s)?\]))/g, '&block;&block;&block;') // '&#9608;&#9608;&#9608;'
-                  // "[ words ]" ex - https://youtu.be/hYHb7rltxrE?t=122s https://youtu.be/G5wI_DRgImU?t=318
-                  .replace(/(\[[^*]+\])/g, '<font class="mention">$1</font>')
-
-                  // .replace(/("\S+")/g, '<strong>$1</strong>') // in quotes. Warn broken link
-                  .replace(/(@\S+)/g, '<a href="$2">$1</a>') // @user
-                  .replace(/(♪[^*]+♪)/, '<font class="music">$1</font>') // music "♪song♪"
-                  .replace(/^(\-)/, '—') // direct speech
-                  // .replace(/\[([^\]]+)\]\(([^\)]+)\)/g, '<a href="$2">$1</a>') // Convert links
-
-                  // Convert lists
-                  // .replace(/^\* (.+)$/gm, '<li>$1</li>')
-                  // .replace(/^\d+\. (.+)$/gm, '<li>$1</li>')
-
-                  // Wrap in a div for list items
-                  // .replace(/<\/li>/g, '</li></ul>').replace(/<li>/g, '<ul><li>')
-
-                  .replace(/[\u034f\u200B-\u200D\uFEFF\u2000-\u200F]/g, '') // remove zero-width space characters
-                  .replace(/\s{2,}/g, ' ') // multi-spacebar
-
-                  .trim();
+         ui.lang.onchange = () => {
+            const [type, value] = ui.lang.value.split(':');
+            if (type === 'to') return loadSubtitles(translated(loadedUrl, value));
+            // YouTube gives the text only with the keys that its player has added to the address
+            const keys = {};
+            for (const name of ['pot', 'potc', 'c', 'cver', 'cplayer', 'cbr', 'cos']) {
+               const key = NOVA.queryURL.get(name, loadedUrl);
+               if (key) keys[name] = key;
             }
-         },
-
-         // updateLastSubtitleIdx: -1, // avoiding duplication
-         update(time) {
-            if (!this.subtitlesData?.length) {
-               // console.warn('subtitlesData unavailable');
-               return;
-            }
-
-            // // Find the active subtitle and add active class
-            const currSubtitleIdx = this.subtitlesData.findLastIndex(c => time >= c.start && time <= (c.start + c.duration));
-
-            if (currSubtitleIdx !== this.updateLastSubtitleIdx) {
-               this.updateLastSubtitleIdx = currSubtitleIdx;
-
-               // set inactive all
-               if (this.updateLastSubtitleIdx === -1) {
-                  document.querySelectorAll('.subtitle.active')
-                     .forEach(el => el.classList.replace('active', 'inactive'));
-               }
-               else {
-                  // set inactive older N
-                  document.querySelector(`.subtitle[data-index="${currSubtitleIdx - 1}"]`)?.classList.replace('active', 'inactive');
-
-                  // set active
-                  // document.querySelector(`.subtitle[data-index="${currSubtitleIdx}"]`).classList.replace('inactive', 'active');
-                  document.querySelectorAll(`.subtitle[data-index="${currSubtitleIdx}"]`)
-                     .forEach(el => el.classList.replace('inactive', 'active'));
-
-                  if (activeSubEl = document.querySelector(`.subtitle[data-index="${currSubtitleIdx}"]`)) {
-                     scrollToElement(activeSubEl);
-                  }
-
-                  // renderCue(this.subtitlesData[currSubtitleIdx], currSubtitleIdx);
-               }
-
-               function scrollToElement(target_el = required()) {
-                  if (!(target_el instanceof HTMLElement)) return console.error('target_el not HTMLElement:', target_el);
-                  const container = target_el.parentElement;
-                  container.scrollTop = target_el.offsetTop - (container.clientHeight / 2);
-               }
-            }
-         },
-
-         updateSubtitlesVisibility() {
-            document.getElementById(this.SELECTOR_ID).style.display = movie_player.isSubtitlesOn()
-               ? 'inherit'
-               : 'none';
-         },
-      };
-
-      const YoutubeSubtitle = {
-         getSubtitlesList() {
-            // [
-            //    {
-            //       "baseUrl": https://www.youtube.com/api/timedtext?v=...&lang=en",
-            //       "name": {
-            //          "simpleText": "English (auto-generated)"
-            //       },
-            //       "vssId": "a.en",
-            //       "languageCode": "en",
-            //       "kind": "asr",
-            //       "isTranslatable": true,
-            //       "trackName": ""
-            //    }
-            // ].
-
-            const captionTracks = movie_player.getPlayerResponse()?.captions?.playerCaptionsTracklistRenderer?.captionTracks;
-            // || NOVA.searchInObjectBy.key({
-            //    obj: document.body.querySelector('.ytd-page-manager[video-id]')?.playerData,
-            //    key: 'captionTracks',
-            //    //match_fn: val => {},
-            // });
-
-            if (captionTracks) {
-               return captionTracks.map(data => {
-                  return {
-                     link: data.baseUrl,
-                     language: data.name.simpleText,
-                     code: data.languageCode,
-                  };
-               });
-            }
-         },
-
-         async fetchSubtitle(lang_code, link) {
-            // console.debug('fetchSubtitle:', ...arguments);
-            const urlCaption = link || this.getSubtitlesList()?.[0].link;
-
-            if (urlCaption) {
-               const dataQuery = { fmt: 'json3' };
-               // if (lang_code) dataQuery['lang'] = lang_code;
-               if (lang_code) dataQuery['tlang'] = lang_code;
-               const captionUrl = NOVA.queryURL.set(dataQuery, urlCaption);
-               return await NOVA.fetch(captionUrl);
-            }
-            else {
-               console.warn('No subtitles available for this video');
-            }
-         },
-
-         // "parts" method
-         parse(subtitles) {
-            const result = [];
-
-            subtitles.forEach((subtitle, idx) => {
-               if (subtitle.segs?.length) {
-                  const parts = [];
-                  subtitle.segs.forEach(seg => {
-                     const text = seg.utf8?.trim();
-                     if (text) {
-                        parts.push({
-                           text: seg.utf8?.trim(),
-                           offset: (seg.tOffsetMs / 1000) || 0,
-                        });
-                     }
-                  });
-
-                  if (subtitle.dDurationMs && parts?.length) {
-                     // trim duration into segment (https://youtu.be/X0ylty8OBbY?t=12, https://youtu.be/9EvbqxBUG_c?t=59)
-                     const nextSeg = subtitles[idx + 1];
-                     if (nextSeg && ((subtitle.tStartMs + subtitle.dDurationMs) > nextSeg.tStartMs)) {
-                        subtitle.dDurationMs = nextSeg.tStartMs - subtitle.tStartMs;
-                     }
-                     result.push({
-                        parts,
-                        start: subtitle.tStartMs / 1000, // convert to sec
-                        duration: subtitle.dDurationMs / 1000, // convert to sec
-                     });
-                  }
-               }
-            });
-            return result;
-         },
-
-         // "regular direct" method
-         // parse(subtitles) {
-         //    return subtitles.map(subtitle => {
-         //       // const parts = subtitle.segs?.map(seg => seg.utf8.trim()).join(' ');
-         //       const parts = subtitle.segs?.map(seg => {
-         //          return {
-         //             text: seg.utf8?.trim(),
-         //             offset: seg.tOffsetMs / 1000,
-         //          };
-         //       });
-         //       if (parts?.length) {
-         //          return {
-         //             parts: parts,
-         //             start: Math.trunc(subtitle.tStartMs / 1000), // convert to sec
-         //             duration: Math.trunc(subtitle.dDurationMs / 1000), // convert to sec
-         //          };
-         //       }
-         //    });
-         // },
-      };
-
-      (function (origXHROpen) {
-         XMLHttpRequest.prototype.open = function (method, url, async, user, pass) {
-            if (async && url.includes('/api/timedtext')) {
-               // preferred langs patch
-               if (LANGS.length
-                  // skip pathed
-                  && !LANGS.includes(NOVA.queryURL.get('lang', url))
-                  && !LANGS.includes(NOVA.queryURL.get('tlang', url))
-               ) {
-                  YoutubeSubtitle.fetchSubtitle(LANGS, url)
-                     .then(({ events }) => {
-                        Subtitle.subtitlesData = YoutubeSubtitle.parse(events);
-                        Subtitle.updateSubtitlesVisibility();
-                        Subtitle.render();
-                     })
-                     .catch(err => {
-                        console.error('Failed patch subtitle:', err);
-                        // throw new Error(`${err}`);
-                     });
-               }
-
-               // handle
-               this.addEventListener('readystatechange', async function (event) {
-                  if (this.readyState === 4 && this.status === 200) {
-                     try {
-                        Subtitle.subtitlesData = YoutubeSubtitle.parse(JSON.parse(this.responseText).events);
-                        Subtitle.updateSubtitlesVisibility();
-                        Subtitle.render();
-                     } catch (err) {
-                        console.error('Failed subtitlesData:', err);
-                     }
-                  }
-                  if (this.onreadystatechange) {
-                     this.onreadystatechange(event);
-                  }
-               }, { capture: true }); // before all events. Possible loading slowdown
-            }
-            origXHROpen.apply(this, arguments);
-            // origXHROpen.call(this, method, url, async, user, pass);
+            loadSubtitles(NOVA.queryURL.set({ ...keys, fmt: 'json3' }, new URL(tracks[value].baseUrl, location.href).href));
          };
-      })(XMLHttpRequest.prototype.open);
+      }
 
+      // ---------- place and size ----------
 
-      return
+      // The middle of the text and the distance to the nearest edge, as parts of the player: the place stays right
+      // in another window size and in fullscreen
+      function getSaved() {
+         const byDefault = { x: .5, y: .04, edge: 'bottom', scale: 1 };
+         try { return { ...byDefault, ...JSON.parse(localStorage.getItem(STORAGE)) }; }
+         catch { return byDefault; }
+      }
 
+      function save(change) {
+         Object.assign(ui.saved, change);
+         try { localStorage.setItem(STORAGE, JSON.stringify(ui.saved)); }
+         catch { /* no access */ }
+         place();
+      }
 
-      // const origXHROpen = XMLHttpRequest.prototype.open;
-      // XMLHttpRequest = new Proxy(XMLHttpRequest, {
-      //    construct: function (target, args) {
-      //       const xhr = new target(...args);
-      //       // Do whatever you want with XHR request
-      //       xhr.open = function (method, url, async, user, pass) {
-      //          if (url.includes('/api/timedtext')
-      //             // // && !url.includes(`&tlang=${LANG}`) // skip patched
-      //             // && (NOVA.queryURL.get('tlang', url) != LANG) // skip patched
-      //             && (NOVA.queryURL.get('lang', url) != LANG) // skip same LANG code
-      //          ) {
-      //             // console.debug('open', ...arguments);
-      //             xhr.hookUrl = NOVA.queryURL.set({ 'tlang': LANG }, url);
-      //          }
-      //          // oldXHROpen.apply(this, arguments);
-      //          // origXHROpen.apply(this, [method, url, async, user, pass]);
-      //          origXHROpen.apply(xhr, [method, url, async, user, pass]);
-      //       };
-      //       xhr.onreadystatechange = async function (event) {
-      //          // if (xhr.readyState === 1) {
-      //          //    // Before sent request to server
-      //          //    xhr.setRequestHeader("Authorization", "XXXX-XXXX-XXXX-XXXX");
-      //          // }
-      //          // if (xhr.readyState === 4) {
-      //          //    // After complition of XHR request
-      //          //    if (xhr.status === 401) {
-      //          //       alert("Session expired, please reload the page!");
-      //          //    }
-      //          // }
-      //          if (xhr.hookUrl && xhr.readyState === 4 && xhr.status === 200) {
-      //             try {
-      //                // real XMLHttpRequest.responseText is "read only";
-      //                const responseJSON = await patchSubtitle(xhr.responseText, xhr.hookUrl);
-      //                delete xhr.hookUrl;
-      //                // Simulate responseText modification using a closure (prevents direct modification)
-      //                Object.defineProperty(xhr, 'responseText', {
-      //                   writable: true,
-      //                   // get: () => responseJSON,
-      //                });
-      //                xhr.responseText = JSON.stringify(responseJSON);
-      //                // Call the handler with original (modified) event
-      //             } catch (err) {
-      //                console.error('Error XMLHttpRequest:', err);
-      //                // Handle patching errors gracefully (e.g., revert to original response)
-      //             }
-      //          }
-      //          if (xhr.onreadystatechange) {
-      //             xhr.onreadystatechange(event);
-      //          }
-      //       };
-      //       return xhr;
-      //    },
-      // });
+      function place() {
+         if (ui.isMoving) return;
+         const
+            { root, saved } = ui,
+            { clientWidth: width, clientHeight: height } = movie_player;
+         if (!width || !root.offsetWidth) return; // hidden
 
+         // the text grows with the player, as the subtitles of YouTube do
+         root.style.setProperty('--base', Math.max(9, Math.min(34, 4 + height * .017)) + 'px');
+         root.style.setProperty('--scale', saved.scale);
 
-      // async function patchSubtitle(response, translated_url) {
-      //    // console.debug('patch:', ...arguments);
-      //    const originalData = JSON.parse(response);
-      //    const translatedData = await NOVA.fetch(translated_url);
+         // a box with a wrapped text is as wide as the limit: make it as wide as the text
+         ui.lines.style.width = '';
+         const rects = [...ui.lines.querySelectorAll('span')].flatMap(el => [...el.getClientRects()]);
+         if (rects.length) {
+            ui.lines.style.width = Math.ceil(Math.max(...rects.map(rect => rect.right)) - Math.min(...rects.map(rect => rect.left))) + 2 + 'px';
+         }
 
-      //    //const isOfficialSub = originalData.events?.some(i => i.segs?.length > 1);
-      //    const isOfficialSub = !originalData.events?.some(i => i.aAppend);
-      //    console.debug('isOfficialSub:', isOfficialSub);
+         const
+            controls = movie_player.querySelector('.ytp-chrome-bottom'),
+            controlsTop = controls?.offsetHeight ? controls.getBoundingClientRect().top - movie_player.getBoundingClientRect().top : height,
+            floatBar = user_settings['player-float-progress-bar'] ? +user_settings.player_float_progress_bar_height || 3 : 0,
+            half = root.offsetWidth / 2 + 4;
+         root.style.setProperty('--controls', Math.max(0, height - controlsTop + 8) + 'px');
+         root.style.setProperty('--min', floatBar + 4 + 'px');
+         root.style.setProperty('--y', saved.y * height + 'px');
+         root.style.left = Math.max(half, Math.min(width - half, saved.x * width)) + 'px';
+         root.classList.toggle('at-top', saved.edge === 'top');
+      }
 
-      //    // Merge subtitles
-      //    originalData.events.forEach((originalEvent, idx) => {
-      //       if (translatedEvent = translatedData.events[idx]) {
-      //          originalEvent.segs = [...originalEvent.segs, { utf8: '\n\n' }, ...translatedEvent.segs]; // Combine with line break
-      //          // fix multi newline sigs (ex - https://www.youtube.com/watch?v=UCmt9z5FrWk?t=96)
-      //          // if (originalEvent.segs[0].utf8.endsWith('\n')) {
-      //          // if (originalEvent.segs[0].utf8.endsWith(' ')) {
-      //          originalEvent.segs[0].utf8 = originalEvent.segs[0].utf8.trim(); //.replace(/(\n)+$/, '2');
-      //          // }
-      //          // console.debug('"', originalEvent.segs[0].utf8.trim(), '"', originalEvent.segs[0].utf8.endsWith(' '));
-      //       }
-      //    });
+      function connectDrag(handle, isAllowed) {
+         handle.addEventListener('pointerdown', evt => {
+            if (evt.button || !isDraggable || !isAllowed(evt)) return;
 
-      //    // fix for auto-generated sub
-      //    // const mergeWords_utf8 = arr => {
-      //    //    // {
-      //    //    //     "utf8": " kind",
-      //    //    //     "tOffsetMs": 1799,
-      //    //    //     "acAsrConf": 248
-      //    //    // },
-      //    //    arr[0].utf8 = arr.reduce((sum, { utf8 }) => sum + utf8, '');
-      //    //    arr.splice(1);
-      //    //    return arr;
-      //    // };
+            const
+               { root } = ui,
+               player = movie_player.getBoundingClientRect(),
+               box = root.getBoundingClientRect(),
+               shift = { x: evt.clientX - box.left, y: evt.clientY - box.top };
+            let left, top;
 
-      //    // const mergeByProperty = (target, source, prop) => {
-      //    //    source.forEach(sourceObj => {
-      //    //       let targetObj = target.find(i => sourceObj[prop] === i[prop]);
-      //    //       //console.debug('targetObj:', targetObj);
-      //    //       if (targetObj.segs?.length) {
-      //    //          targetObj.segs = mergeWords_utf8(targetObj.segs.concat([{ utf8: '\n' }], sourceObj.segs));
-      //    //       }
-      //    //       // targetObj ? Object.assign(targetObj, sourceObj) : target.push(sourceObj);
-      //    //    })
-      //    // };
-      //    // mergeByProperty(originalData.events, translatedData.events, 'tStartMs');
+            const move = moveEvt => {
+               // a click with a shaking hand is not a drag
+               if (!ui.isMoving && Math.hypot(moveEvt.clientX - evt.clientX, moveEvt.clientY - evt.clientY) < 5) return;
+               if (!ui.isMoving) {
+                  ui.isMoving = true;
+                  root.classList.add('moving');
+                  handle.setPointerCapture(evt.pointerId); // the pointer may leave the text and the window
+               }
+               left = Math.max(4, Math.min(player.width - box.width - 4, moveEvt.clientX - player.left - shift.x));
+               top = Math.max(4, Math.min(player.height - box.height - 4, moveEvt.clientY - player.top - shift.y));
 
-      //    console.debug('new originalData', originalData);
-      //    return originalData;
-      // }
+               const isMiddle = Math.abs(left + box.width / 2 - player.width / 2) < SNAP_PX;
+               if (isMiddle) left = (player.width - box.width) / 2;
+               ui.guide.classList.toggle('show', isMiddle);
 
+               root.style.left = left + box.width / 2 + 'px';
+               root.style.top = top + 'px';
+               root.style.bottom = 'auto';
+            };
+            const end = () => {
+               listen('removeEventListener');
+               if (!ui.isMoving) return;
 
+               ui.guide.classList.remove('show');
+               root.classList.remove('moving');
+               root.style.top = root.style.bottom = '';
+               // the click after a drag comes before this
+               setTimeout(() => ui.isMoving = false);
+
+               const isTop = top + box.height / 2 < player.height / 2;
+               ui.isMoving = false;
+               save({
+                  x: (left + box.width / 2) / player.width,
+                  y: (isTop ? top : player.height - top - box.height) / player.height,
+                  edge: isTop ? 'top' : 'bottom',
+               });
+               ui.isMoving = true; // until the click is over
+            };
+            // of the whole window: a fast pointer is outside of the text already at its first move
+            const listen = method => {
+               window[method]('pointermove', move, { capture: true });
+               window[method]('pointerup', end, { capture: true });
+               window[method]('pointercancel', end, { capture: true });
+            };
+            listen('addEventListener');
+         });
+      }
+
+      // ---------- elements ----------
+
+      function createUI() {
+         NOVA.playerHints();
+         addStyles();
+
+         const
+            create = (tag, className) => {
+               const el = document.createElement(tag);
+               el.className = `${ID}-${className}`;
+               return el;
+            },
+            root = create('div', 'box'),
+            bar = create('div', 'bar'),
+            card = create('div', 'card'),
+            linesEl = create('div', 'lines'),
+            transcript = create('div', 'transcript'),
+            guide = create('div', 'guide'),
+            lang = create('select', 'lang'),
+            search = create('input', 'search'),
+            addButton = (path, hint, onclick) => {
+               const button = create('button', 'btn');
+               button.type = 'button';
+               button.setAttribute('tooltip', hint);
+               button.setAttribute('aria-label', hint);
+               const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+               svg.setAttribute('viewBox', '0 0 24 24');
+               const shape = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+               shape.setAttribute('d', path);
+               svg.append(shape);
+               button.append(svg);
+               button.addEventListener('click', () => onclick(button));
+               bar.append(button);
+            };
+
+         root.id = ID + '-wrapper';
+         root.classList.add('empty');
+         root.classList.toggle('draggable', isDraggable);
+         ui = { root, lines: linesEl, transcript, lang, search, guide, saved: getSaved(), isMoving: false };
+
+         lang.setAttribute('aria-label', 'Language of the subtitles');
+         lang.setAttribute('tooltip', 'Language');
+         search.type = 'search';
+         search.placeholder = 'Find in the text';
+         search.addEventListener('input', filterTranscript);
+
+         bar.append(lang);
+         addButton('M5 12h14', 'Smaller text', () => save({ scale: Math.max(.6, +(ui.saved.scale - .1).toFixed(1)) }));
+         addButton('M5 12h14M12 5v14', 'Larger text', () => save({ scale: Math.min(2.5, +(ui.saved.scale + .1).toFixed(1)) }));
+         addButton('M4 6h16M4 12h16M4 18h10', 'Show the whole text', button => {
+            const isOpen = root.classList.toggle('open');
+            button.setAttribute('aria-pressed', isOpen);
+            button.setAttribute('tooltip', isOpen ? 'Show only the current line' : 'Show the whole text');
+            if (isOpen) renderTranscript();
+            place();
+            if (isOpen) markInTranscript();
+         });
+         if (navigator.clipboard?.writeText) {
+            addButton('M9 9h11v11H9zM15 9V4H4v11h5', 'Copy the whole text', () => {
+               navigator.clipboard.writeText(lines.map(line => line.text.replaceAll('\n', ' ')).join('\n'))
+                  .then(() => NOVA.showOSD({ message: 'Subtitles copied', source: 'subtitle' }))
+                  .catch(err => {
+                     console.error('Failed to copy subtitles:', err);
+                     NOVA.showOSD({ message: 'Failed to copy the subtitles', source: 'subtitle' });
+                  });
+            });
+         }
+         addButton('M5 9a8 8 0 1 1-1 5M4 4v5h5', 'Reset the place and the size', () => save({ x: .5, y: .04, edge: 'bottom', scale: 1 }));
+
+         card.append(search, transcript, linesEl);
+         root.append(bar, card);
+         movie_player.append(guide, root);
+
+         // the bar moves the text always, the text itself - unless the whole text is open: there it is selected and scrolled
+         connectDrag(bar, evt => !evt.target.closest('button, select'));
+         connectDrag(card, () => !root.classList.contains('open'));
+
+         // the player under the text does not get the clicks: a drag would pause the video
+         for (const type of ['mousedown', 'mouseup', 'pointerdown', 'pointerup', 'touchstart', 'touchend', 'dblclick', 'wheel', 'contextmenu']) {
+            root.addEventListener(type, evt => evt.stopPropagation(), { passive: true });
+         }
+         root.addEventListener('click', evt => {
+            evt.stopPropagation();
+            if (ui.isMoving) return;
+            const row = evt.target.closest(`.${ID}-row`);
+            if (row) {
+               if (!String(getSelection())) video.currentTime = lines[row.dataset.idx].start;
+            }
+            // a click on the text works as on the video
+            else if (linesEl.contains(evt.target)) {
+               if (video.paused) movie_player.playVideo?.();
+               else movie_player.pauseVideo?.();
+            }
+         });
+         // the hotkeys of YouTube and of the plugins do not get what is typed
+         for (const type of ['keydown', 'keyup', 'keypress']) {
+            window.addEventListener(type, evt => evt.target === search && evt.stopImmediatePropagation(), { capture: true });
+         }
+
+         new ResizeObserver(place).observe(movie_player);
+         return ui;
+      }
+
+      function addStyles() {
+         const opacity = numberOr(user_settings.subtitle_transparent, .55);
+
+         NOVA.css.push(
+            `#movie_player.${ID}-on #ytp-caption-window-container { display: none; }
+            #movie_player:not(.${ID}-on) #${ID}-wrapper,
+            #movie_player.ad-showing #${ID}-wrapper { display: none; }
+
+            #${ID}-wrapper {
+               position: absolute;
+               bottom: max(var(--y, 4%), var(--min, 0px));
+               left: 50%;
+               z-index: ${1 + Math.max(NOVA.css.get('.ytp-chrome-bottom', 'z-index') || 0, 58)};
+               width: max-content;
+               max-width: min(82%, 60em);
+               transform: translateX(-50%);
+               color: ${user_settings.subtitle_color || '#fff'};
+               font-family: "YouTube Noto", "YouTube Sans", Roboto, "Noto Sans", Arial, sans-serif;
+               font-size: calc(var(--base, 15px) * var(--scale, 1) * ${numberOr(user_settings.subtitle_font_size, 1.5)});
+               font-weight: ${user_settings.subtitle_bold ? 700 : 500};
+               line-height: 1.35;
+               text-align: center;
+               transition: bottom .15s ease-out;
+            }
+            /* above the controls while they are on the screen */
+            #movie_player:not(.ytp-autohide) #${ID}-wrapper:not(.at-top) { bottom: max(var(--y, 4%), var(--controls, 0px)); }
+            #${ID}-wrapper.at-top { top: max(var(--y, 4%), 4px); bottom: auto; }
+            /* nobody speaks. The open text stays */
+            #${ID}-wrapper.empty:not(.open) .${ID}-card { visibility: hidden; }
+            #${ID}-wrapper.empty:not(.open) { pointer-events: none; }
+
+            .${ID}-card {
+               overflow: hidden;
+               padding: .28em .75em .34em;
+               border-radius: .5em;
+               background: rgba(10, 10, 12, ${opacity});
+               text-shadow: 0 1px 2px rgba(0, 0, 0, .9), 0 0 ${user_settings.subtitle_bold ? '.35em' : '.2em'} rgba(0, 0, 0, .6);
+               user-select: none;
+            }
+            .${ID}-line { white-space: pre-line; text-wrap: balance; }
+            .${ID}-line.previous { opacity: .55; }
+            .${ID}-card i { font-style: italic; }
+            .${ID}-card i.note { color: #ffbe98; }
+            .${ID}-card i.music { color: #ffe08a; }
+            .${ID}-time { margin-right: .6em; color: #8ec7ff; font-size: .72em; font-variant-numeric: tabular-nums; }
+
+            /* moving */
+            #${ID}-wrapper.draggable:not(.open) .${ID}-card,
+            #${ID}-wrapper.draggable .${ID}-bar { cursor: grab; touch-action: none; }
+            #${ID}-wrapper.draggable:not(.open):hover .${ID}-card { box-shadow: 0 0 0 1px rgba(255, 255, 255, .35); }
+            #${ID}-wrapper.moving,
+            #${ID}-wrapper.moving * { cursor: grabbing !important; }
+            #${ID}-wrapper.moving { transition: none; }
+            #${ID}-wrapper.moving .${ID}-card { box-shadow: 0 0 0 2px #3ea6ff, 0 8px 28px rgba(0, 0, 0, .5) !important; }
+            .${ID}-guide { position: absolute; top: 0; bottom: 0; left: 50%; z-index: 58; width: 1px; background: #3ea6ff; opacity: 0; pointer-events: none; }
+            .${ID}-guide.show { opacity: .9; }
+
+            /* the buttons: over the text, under it if the text is at the top */
+            .${ID}-bar {
+               position: absolute;
+               bottom: 100%;
+               left: 50%;
+               display: flex;
+               align-items: center;
+               gap: 2px;
+               padding: 3px;
+               border: solid transparent;
+               border-width: 0 0 6px; /* the pointer does not fall between the buttons and the text */
+               border-radius: 12px;
+               background: rgba(28, 28, 28, .94) padding-box;
+               font: 500 13px/1 Roboto, Arial, sans-serif;
+               transform: translateX(-50%);
+               opacity: 0;
+               visibility: hidden;
+               transition: opacity .12s, visibility .12s;
+            }
+            #${ID}-wrapper.at-top .${ID}-bar { top: 100%; bottom: auto; border-width: 6px 0 0; }
+            #${ID}-wrapper:is(:hover, :focus-within, .open):not(.moving) .${ID}-bar { opacity: 1; visibility: visible; }
+            .${ID}-btn { all: unset; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; color: #fff; cursor: pointer; }
+            .${ID}-btn:hover, .${ID}-btn:focus-visible { background: rgba(255, 255, 255, .16); }
+            .${ID}-btn[aria-pressed=true] { color: #3ea6ff; }
+            .${ID}-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+            .${ID}-lang {
+               max-width: 130px;
+               height: 30px;
+               padding: 0 6px;
+               border: 0;
+               border-radius: 9px;
+               background: rgba(255, 255, 255, .1);
+               color: #fff;
+               font: inherit;
+               cursor: pointer;
+               color-scheme: dark;
+            }
+            .${ID}-lang option, .${ID}-lang optgroup { background: #1c1c1c; color: #fff; }
+
+            /* the whole text */
+            .${ID}-search, .${ID}-transcript { display: none; }
+            #${ID}-wrapper.open { width: min(82%, 34em); }
+            #${ID}-wrapper.open .${ID}-lines { display: none; }
+            #${ID}-wrapper.open .${ID}-card { padding: .5em; background: rgba(15, 15, 17, .92); user-select: text; }
+            #${ID}-wrapper.open .${ID}-search {
+               display: block;
+               width: 100%;
+               box-sizing: border-box;
+               margin-bottom: 6px;
+               padding: 7px 10px;
+               border: 0;
+               border-radius: 8px;
+               outline: 0;
+               background: rgba(255, 255, 255, .1);
+               color: #fff;
+               font: 400 14px/1.2 Roboto, Arial, sans-serif;
+            }
+            #${ID}-wrapper.open .${ID}-search:focus { box-shadow: 0 0 0 2px #3ea6ff; }
+            #${ID}-wrapper.open .${ID}-transcript {
+               position: relative;
+               display: block;
+               max-height: 9.5em;
+               overflow-y: auto;
+               overscroll-behavior: contain;
+               font-size: .8em;
+               text-align: left;
+               scrollbar-width: thin;
+               scrollbar-color: rgba(255, 255, 255, .35) transparent;
+            }
+            .${ID}-row { display: flex; align-items: baseline; padding: .22em .5em; border-radius: 6px; opacity: .72; cursor: pointer; }
+            .${ID}-row[hidden] { display: none; }
+            .${ID}-row:hover { background: rgba(255, 255, 255, .1); opacity: 1; }
+            .${ID}-row.active { background: rgba(62, 166, 255, .2); opacity: 1; }
+            .${ID}-row .${ID}-time { flex: none; min-width: 3.4em; }
+
+            @media (prefers-reduced-motion: reduce) {
+               #${ID}-wrapper, .${ID}-bar { transition: none; }
+            }`);
+      }
    },
    options: {
       subtitle_langs: {
@@ -1016,6 +799,8 @@ window.nova_plugins.push({
          // 'label:pl': '',
          // 'label:ua': '',
          type: 'checkbox',
+         checked: true,
+         title: 'Drag the text over the video. The place is remembered',
          // title: '',
       },
       subtitle_transparent: {

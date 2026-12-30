@@ -57,7 +57,7 @@ window.nova_plugins.push({
          CHAPTERS_MARK_WIDTH_PX = '2px',
          CHP_JUMP_TOGGLE_CLASS_VALUE = 'nova-chapters-jump-active';
 
-      NOVA.waitSelector(`${user_settings['player-control-autohide'] ? '#movie_player' : SELECTOR_CONTAINER} video`)
+      NOVA.waitSelector('#movie_player video')
          .then(video => {
             const
                container = insertFloatBar({
@@ -269,14 +269,6 @@ window.nova_plugins.push({
                   border-left: ${CHAPTERS_MARK_WIDTH_PX} solid rgba(255,255,255,.7);
                }
 
-               /* fix for [sponsor-block] plugin */
-               ${SELECTOR}-chapters > span {
-                  position: relative;
-               }
-               ${SELECTOR}-chapters > span > span {
-                  position: absolute;
-               }
-
                .${CHP_JUMP_TOGGLE_CLASS_VALUE} {
                   visibility: visible !important;
                   --height: 20px !important;
@@ -290,38 +282,41 @@ window.nova_plugins.push({
                   background-color: rgba(255,255,255,.7);
                }`);
 
+            // the player while its own progress bar is hidden
+            let playerSelector = SELECTOR_CONTAINER;
             // fix for [player-control-autohide] plugin
             if (user_settings['player-control-autohide']) {
-               switch (user_settings.player_control_autohide_container) {
-                  case 'player':
-                     NOVA.css.push(
-                        `#movie_player:not(:hover) ${SELECTOR} {
-                           visibility: visible;
-                        }`);
-                     break;
+               playerSelector = (user_settings.player_control_autohide_container == 'player')
+                  ? '#movie_player:not(:hover)'
+                  : '#movie_player:has(> .ytp-chrome-bottom:not(:hover))';
 
-                  case 'control':
-                     NOVA.css.push(
-                        `.ytp-chrome-bottom:not(:hover) ~ ${SELECTOR},
-                        #movie_player:has(> .ytp-chrome-bottom:not(:hover)) ${SELECTOR} {
-                           visibility: visible;
-                        }`);
-                     break;
-               }
                if (user_settings.player_control_autohide_show_on_seek) {
-                  NOVA.css.push(
-                     `[style*="opacity: 1"] ~ ${SELECTOR} {
-                        visibility: hidden;
-                     }`);
+                  playerSelector += ':not(:has(> .ytp-chrome-bottom[style*="opacity: 1"]))';
                }
             }
-            else {
-               NOVA.css.push(
-                  /*.ytp-chrome-bottom[hidden],*/
-                  `${SELECTOR_CONTAINER} ${SELECTOR} {
-                     visibility: visible;
-                  }`);
-            }
+            // "ytp-unified-seek-active" - YouTube shows its own bar for a moment after a seek with the keyboard.
+            // The delay is for the fade out of that bar: only one of the two bars is visible at a time
+            NOVA.css.push(
+               `${playerSelector}:not(.ytp-unified-seek-active) ${SELECTOR} {
+                  visibility: visible;
+                  transition: visibility 0s linear 250ms;
+               }`);
+
+            // fix for [player-pin-scroll] plugin. In the small pinned player the bar of YouTube is in the middle of the picture:
+            // there a seek shows only this bar. The bar of YouTube comes with the controls, when the pointer is on the player.
+            // A live video has no float bar ("display: none"): nothing changes for it
+            const pinnedSelector = '#movie_player.nova-player-pin'
+               + ':is(.ytp-unified-seek-active, :not(:hover):not(.paused-mode):not(.ended-mode))'
+               + `:has(> ${SELECTOR}:not([style*="display: none"]))`;
+            NOVA.css.push(
+               `${pinnedSelector} > ${SELECTOR} {
+                  visibility: visible;
+                  transition: none;
+               }
+               ${pinnedSelector} > .ytp-chrome-bottom {
+                  opacity: 0 !important;
+                  transition: none !important;
+               }`);
 
             return document.getElementById(SELECTOR_ID);
          })();
@@ -433,27 +428,6 @@ window.nova_plugins.push({
                   if (chaptersContainer) this.from_div(chaptersContainer);
                   break;
             }
-
-            if (user_settings['sponsor-block']) {
-               setTimeout(() => {
-                  if (document.body.querySelector(`#${SELECTOR_ID}-chapters > span[time]`)) return;
-
-                  const
-                     chaptersContainer = document.getElementById(`${SELECTOR_ID}-chapters`),
-                     newChapter = document.createElement('span'),
-                     newChapter2 = document.createElement('span');
-
-                  newChapter.setAttribute('time', '0:00');
-                  newChapter.style.width = '100%';
-
-                  newChapter2.setAttribute('time', '0:01');
-                  newChapter2.style.width = 0;
-
-                  chaptersContainer.append(newChapter, newChapter2);
-
-                  this.callEvent();
-               }, 5 * 1000);
-            }
          },
 
          from_description(duration = required()) {
@@ -538,20 +512,6 @@ window.nova_plugins.push({
             // console.debug('renderChaptersMarkers', chapterList);
             // return chapterList; // return dependency
 
-            this.callEvent(chapterList);
-         },
-
-         callEvent(chapterList) {
-            document.dispatchEvent(
-               new CustomEvent(
-                  'render-chapters-markers',
-                  {
-                     bubbles: true,
-                     detail: {
-                        'chapterList': chapterList,
-                     }
-                  })
-            );
          },
       };
 

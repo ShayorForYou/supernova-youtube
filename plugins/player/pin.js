@@ -59,7 +59,7 @@ window.nova_plugins.push({
          UNPIN_BTN_CLASS_VALUE = CLASS_VALUE + '-unpin-btn',
          UNPIN_BTN_SELECTOR = '.' + UNPIN_BTN_CLASS_VALUE; // for css
 
-      let makeDraggable;
+      let makeDraggable, isReady;
 
       // YouTube names the container of the player for its resize animation ("view-transition-name"). That makes
       // the container a layer of its own: the pinned player stayed in it, under the comments. Not while pinned
@@ -85,10 +85,8 @@ window.nova_plugins.push({
                   // only a real change of the state
                   const isPinned = movie_player.classList.contains(CLASS_VALUE);
                   if (entry.isIntersecting) {
-                     if (!isPinned) return;
-                     movie_player.classList.remove(CLASS_VALUE);
-                     makeDraggable.reset(); // reset current pos (old coordinates are saved)
-                     makeDraggable.disable(); // prevent unintended use
+                     unpin();
+                     return;
                   }
                   // enter viewport.
                   // else if (!movie_player.isFullscreen() // fix bug on scroll in fullscreen player mode
@@ -97,14 +95,18 @@ window.nova_plugins.push({
                   ) {
                      if (isPinned) return;
                      movie_player.classList.add(CLASS_VALUE);
+                     if (!isReady) {
+                        isReady = true;
+                        initPinned(movie_player);
+                     }
                      // add drag
                      makeDraggable.init(movie_player);
                      // dragElement(player); // incorrect work
                      if (makeDraggable.dragging.final) makeDraggable.moveByCoordinates(makeDraggable.dragging.final); // restore pos
+                     updateSize(); // the video or the window may be another one since the last time
+                     makeDraggable.keepInside();
+                     fitPlayer(); // fix: restore player size on pin
                   }
-                  else return; // nothing changed
-
-                  fitPlayer(); // fix: restore player size on pin/unpin
                }, {
                   // issue #28 of the original project
                   // threshold: (+user_settings.player_float_scroll_sensivity_range / 100) || .5, // set offset 0.X means trigger if atleast X0% of element in viewport
@@ -114,95 +116,79 @@ window.nova_plugins.push({
             });
       }, { capture: true, once: true });
 
-      NOVA.waitSelector(PINNED_SELECTOR)
-         .then(async player => {
-            // wait video size
-            await NOVA.waitUntil(
-               // movie_player.clientWidth && movie_player.clientHeight
-               () => (NOVA.videoElement?.videoWidth && !isNaN(NOVA.videoElement.videoWidth)
-                  && NOVA.videoElement?.videoHeight && !isNaN(NOVA.videoElement.videoHeight)
-               )
-               // && document.getElementById('masthead-container')?.offsetHeight
-               , 500); // 500ms
+      // Once, at the first pin. Not "NOVA.waitSelector(PINNED_SELECTOR)": it does not see a change of a class,
+      // and the pinned player stayed without its styles until something else on the page changed
+      async function initPinned(player) {
+         // wait video size
+         await NOVA.waitUntil(
+            // movie_player.clientWidth && movie_player.clientHeight
+            () => (NOVA.videoElement?.videoWidth && !isNaN(NOVA.videoElement.videoWidth)
+               && NOVA.videoElement?.videoHeight && !isNaN(NOVA.videoElement.videoHeight)
+            )
+            // && document.getElementById('masthead-container')?.offsetHeight
+            , 500); // 500ms
 
-            initMiniStyles();
+         initMiniStyles();
 
-            // add unpin button
-            insertUnpinButton(player);
+         // add unpin button
+         insertUnpinButton(player);
 
-            // if player fullscreen disable float mode
-            document.addEventListener('fullscreenchange', () => {
-               document.fullscreenElement && movie_player.classList.remove(CLASS_VALUE)
-            });
-            // .ytd-page-manager[video-id]:not([fullscreen])
-
-            // resize on video change
-            NOVA.waitSelector('#movie_player video')
-               .then(video => {
-                  video.addEventListener('loadeddata', () => {
-                     if (NOVA.currentPage != 'watch') return; // skip channel trailer
-
-                     NOVA.waitSelector(PINNED_SELECTOR, { destroy_after_page_leaving: true })
-                        .then(() => {
-                           const width = NOVA.aspectRatio.calculateWidth(
-                              movie_player.clientHeight,
-                              // chooseAspectRatio(NOVA.videoElement.videoWidth, NOVA.videoElement.videoHeight)
-                              NOVA.aspectRatio.chooseAspectRatio({
-                                 'width': NOVA.videoElement.videoWidth,
-                                 'height': NOVA.videoElement.videoHeight,
-                                 'layout': 'landscape',
-                              }),
-                           );
-                           player.style.setProperty('--width', `${width}px !important;`);
-                           // movie_player.style.cssText = `--width: ${width}px !important;`
-                           // movie_player.style.cssText = `--width: ${width}px !important; --height: ${movie_player.clientHeight}px !important`
-                        });
-                  });
-               });
-
-            // save scroll code part
-            if (user_settings.player_float_scroll_after_fullscreen_restore_srcoll_pos) {
-               let scrollPos = 0;
-               // clear scroll pos
-               document.addEventListener('yt-navigate-start', () => scrollPos = 0);
-
-               // restore scroll pos
-               document.addEventListener('fullscreenchange', () => {
-                  if (!document.fullscreenElement
-                     && scrollPos // >0
-                     && (makeDraggable.dragging.final !== 0 && makeDraggable.dragging.final !== 0) // not cleared yet
-                  ) {
-                     window.scrollTo({
-                        top: scrollPos,
-                        // left: window.pageXOffset,
-                        // behavior: user_settings.scroll_to_top_smooth ? 'smooth' : 'instant',
-                     });
-                  }
-               }, { capture: false });
-               // save scroll pos
-               // Solution 1
-               document.addEventListener('fullscreenchange', () => {
-                  if (document.fullscreenElement) {
-                     scrollPos = document.documentElement.scrollTop;
-                     // console.debug('scrollPos:', scrollPos, document.documentElement.scrollTop);
-                  }
-               }, { capture: true });
-               // Solution 2
-               // document.addEventListener('yt-action', evt => {
-               //    // console.debug(evt.detail?.actionName);
-               //    switch (evt.detail?.actionName) {
-               //       // case 'yt-fullscreen-change-action': // to late
-               //       // case 'yt-window-scrolled':
-               //       case 'yt-close-all-popups-action':
-               //          // console.debug(evt.detail?.actionName); // flltered
-
-               //          scrollPos = document.documentElement.scrollTop;
-               //          // console.debug('1', scrollPos, document.documentElement.scrollTop);
-               //          break;
-               //    }
-               // });
-            }
+         // if player fullscreen disable float mode
+         document.addEventListener('fullscreenchange', () => {
+            if (document.fullscreenElement) unpin();
          });
+         // .ytd-page-manager[video-id]:not([fullscreen])
+
+         // Another video, an ad or a resized window. "capture": the event of a video does not come up to the window
+         window.addEventListener('resize', () => {
+            if (!player.classList.contains(CLASS_VALUE) || !updateSize()) return;
+            makeDraggable.keepInside();
+            fitPlayer();
+         }, { capture: true });
+
+         // save scroll code part
+         if (user_settings.player_float_scroll_after_fullscreen_restore_srcoll_pos) {
+            let scrollPos = 0;
+            // clear scroll pos
+            document.addEventListener('yt-navigate-start', () => scrollPos = 0);
+
+            // restore scroll pos
+            document.addEventListener('fullscreenchange', () => {
+               if (!document.fullscreenElement
+                  && scrollPos // >0
+                  && (makeDraggable.dragging.final !== 0 && makeDraggable.dragging.final !== 0) // not cleared yet
+               ) {
+                  window.scrollTo({
+                     top: scrollPos,
+                     // left: window.pageXOffset,
+                     // behavior: user_settings.scroll_to_top_smooth ? 'smooth' : 'instant',
+                  });
+               }
+            }, { capture: false });
+            // save scroll pos
+            // Solution 1
+            document.addEventListener('fullscreenchange', () => {
+               if (document.fullscreenElement) {
+                  scrollPos = document.documentElement.scrollTop;
+                  // console.debug('scrollPos:', scrollPos, document.documentElement.scrollTop);
+               }
+            }, { capture: true });
+            // Solution 2
+            // document.addEventListener('yt-action', evt => {
+            //    // console.debug(evt.detail?.actionName);
+            //    switch (evt.detail?.actionName) {
+            //       // case 'yt-fullscreen-change-action': // to late
+            //       // case 'yt-window-scrolled':
+            //       case 'yt-close-all-popups-action':
+            //          // console.debug(evt.detail?.actionName); // flltered
+
+            //          scrollPos = document.documentElement.scrollTop;
+            //          // console.debug('1', scrollPos, document.documentElement.scrollTop);
+            //          break;
+            //    }
+            // });
+         }
+      }
 
       // The video fits the new size of the player.
       // Performance: only the player. A "resize" of the window made the whole watch page restyle itself
@@ -210,6 +196,36 @@ window.nova_plugins.push({
       function fitPlayer() {
          if (typeof movie_player.setInternalSize == 'function') movie_player.setInternalSize();
          else window.dispatchEvent(new Event('resize'));
+      }
+
+      function unpin(clear_position) {
+         if (!movie_player.classList.contains(CLASS_VALUE)) return;
+         movie_player.classList.remove(CLASS_VALUE);
+         makeDraggable.reset(clear_position); // without "clear_position" the old coordinates are saved
+         makeDraggable.disable(); // the player in its usual place is not dragged
+         fitPlayer(); // fix: restore player size on unpin
+      }
+
+      // The biggest size of the shape of the video that fits in the chosen part of the window.
+      // Not limited by the size of the video itself: in a low quality the pinned player was tiny
+      function updateSize() {
+         const { videoWidth, videoHeight } = NOVA.videoElement || {};
+         if (!videoWidth || !videoHeight) return false;
+
+         const
+            ratio = +user_settings.player_float_scroll_size_ratio || 2.5,
+            scale = Math.min(window.innerWidth / ratio / videoWidth, window.innerHeight / ratio / videoHeight),
+            width = Math.round(videoWidth * scale),
+            height = Math.round(videoHeight * scale),
+            // the window size too: the place of a dragged player depends on it
+            key = [width, height, window.innerWidth, window.innerHeight].join();
+
+         if (updateSize.last === key) return false;
+         updateSize.last = key;
+
+         document.documentElement.style.setProperty('--nova-pin-width', width + 'px');
+         document.documentElement.style.setProperty('--nova-pin-height', height + 'px');
+         return true;
       }
 
       // function chooseAspectRatio(width, height) {
@@ -221,24 +237,11 @@ window.nova_plugins.push({
 
       function initMiniStyles() {
          const scrollbarWidth = (window.innerWidth - document.documentElement.clientWidth || 0) + 'px';
-         const miniSize = NOVA.aspectRatio.sizeToFit({
-            // 'src_width': movie_player.clientWidth,
-            // 'src_height': movie_player.clientHeight,
-            'src_width': NOVA.videoElement.videoWidth,
-            'src_height': NOVA.videoElement.videoHeight,
-            'max_width': (window.innerWidth / user_settings.player_float_scroll_size_ratio),
-            'max_height': (window.innerHeight / user_settings.player_float_scroll_size_ratio),
-         });
+         updateSize();
 
          let initcss = {
-            // width: miniSize.width + 'px',
-            width: NOVA.aspectRatio.calculateWidth(
-               miniSize.height,
-               // chooseAspectRatio(miniSize.width, miniSize.height)
-               NOVA.aspectRatio.chooseAspectRatio({ 'width': miniSize.width, 'height': miniSize.height })
-            ) + 'px',
-            // width: (movie_player.clientWidth / user_settings.player_float_scroll_size_ratio) + 'px',
-            height: miniSize.height + 'px',
+            width: 'var(--nova-pin-width)',
+            height: 'var(--nova-pin-height)',
             position: 'fixed',
             'z-index': 'var(--zIndex)',
             'box-shadow': '0 16px 24px 2px rgba(0, 0, 0, .14),' +
@@ -279,12 +282,6 @@ window.nova_plugins.push({
                --zIndex: 1000;
             }
             ${PINNED_SELECTOR} {
-               --height: ${initcss.height} !important;
-               --width: ${initcss.width} !important;
-
-               width: var(--width) !important;
-               height: var(--height) !important;
-
                background-color: var(--yt-spec-base-background);
                ${user_settings['square-avatars'] ? '' : 'border-radius: 12px;'}
                margin: 1em 2em;
@@ -315,15 +312,14 @@ window.nova_plugins.push({
             ${PINNED_SELECTOR} .ytp-scrubber-container,
             ${PINNED_SELECTOR} .ytp-hover-progress,
             ${PINNED_SELECTOR} .ytp-gradient-bottom { display:none !important; }
-            /* ${PINNED_SELECTOR} .ytp-chrome-bottom { width: var(--width) !important; } */
             ${PINNED_SELECTOR} .ytp-chrome-bottom { width: 96% !important; }
             ${PINNED_SELECTOR} .ytp-chapters-container { display: flex; }`);
 
          // fix video size in pinned
          NOVA.css.push(
             `${PINNED_SELECTOR} video {
-               width: var(--width) !important;
-               height: var(--height) !important;
+               width: var(--nova-pin-width) !important;
+               height: var(--nova-pin-height) !important;
                left: 0 !important;
                top: 0 !important;
             }
@@ -365,21 +361,11 @@ window.nova_plugins.push({
          btnUnpin.className = UNPIN_BTN_CLASS_VALUE;
          btnUnpin.title = 'Unpin player';
          btnUnpin.textContent = '×'; // ✖
-         btnUnpin.addEventListener('click', () => {
-            player.classList.remove(CLASS_VALUE);
-            makeDraggable.reset('clear_final');
-            fitPlayer(); // fix: restore player size if unpinned
-         });
+         btnUnpin.addEventListener('click', () => unpin('clear_final'));
          player.append(btnUnpin);
 
          // unpin before on page change
-         document.addEventListener('yt-navigate-start', () => {
-            if (player.classList.contains(CLASS_VALUE)) {
-               player.classList.remove(CLASS_VALUE);
-               makeDraggable.reset(); // save storePos state
-               // makeDraggable.reset('clear_final'); // storePos
-            }
-         });
+         document.addEventListener('yt-navigate-start', () => unpin());
 
          // window.addEventListener('resize', updatePos);
       }

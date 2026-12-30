@@ -85,7 +85,7 @@ window.nova_plugins.push({
                // alt2 - https://greasyfork.org/en/scripts/491748-for-mobile-and-desktop
                const pipBtn = document.createElement('button');
                pipBtn.classList.add('ytp-button', SELECTOR_BTN_CLASS_NAME);
-               pipBtn.setAttribute('tooltip', 'Picture in Picture (PiP)');
+               pipBtn.setAttribute('tooltip', 'Picture-in-picture');
                pipBtn.innerHTML = createSvgIcon();
                // pipBtn.append(createSvgIcon()); // fix - This document requires 'TrustedHTML' assignment.
                // pipBtn.innerHTML =
@@ -163,7 +163,7 @@ window.nova_plugins.push({
                const popupBtn = document.createElement('button');
                popupBtn.classList.add('ytp-button', SELECTOR_BTN_CLASS_NAME);
                // popupBtn.title = 'Open in popup';
-               popupBtn.setAttribute('tooltip', 'Open in popup');
+               popupBtn.setAttribute('tooltip', 'Open in a separate window');
                // popupBtn.innerHTML = NOVA.createSafeHTML(
                //    `<svg viewBox="-8 -8 36 36" height="100%" width="100%">
                //       <g fill="currentColor">
@@ -273,7 +273,7 @@ window.nova_plugins.push({
                const screenshotBtn = document.createElement('button');
                screenshotBtn.classList.add('ytp-button', SELECTOR_BTN_CLASS_NAME);
                // screenshotBtn.title = 'Take screenshot';
-               screenshotBtn.setAttribute('tooltip', 'Take screenshot');
+               screenshotBtn.setAttribute('tooltip', 'Take a screenshot');
                // Doesn't work default title
                // // screenshotBtn.setAttribute('aria-pressed', 'false');
                // // screenshotBtn.setAttribute('aria-label','test');
@@ -514,7 +514,7 @@ window.nova_plugins.push({
                thumbBtn.classList.add('ytp-button', SELECTOR_BTN_CLASS_NAME);
                // thumbBtn.title = 'View Thumbnail';
                // thumbBtn.setAttribute('data-tooltip', 'View Thumbnail');
-               thumbBtn.setAttribute('tooltip', 'View Thumbnail');
+               thumbBtn.setAttribute('tooltip', 'View the thumbnail');
                // thumbBtn.innerHTML = NOVA.createSafeHTML(
                //    `<svg viewBox="0 -10 21 40" height="100%" width="100%">
                //       <g fill="currentColor">
@@ -727,7 +727,7 @@ window.nova_plugins.push({
                      // hd720: { label: '720p', badge: 'HD' },
                   ],
                   // genTooltip = (key = 0) => `Switch aspect ratio to ${Object.keys(aspectRatioList[key])}`;
-                  genTooltip = (key = 0) => `next ${Object.keys(aspectRatioList[key])}`;
+                  genTooltip = (key = 0) => `Change the aspect ratio (next: ${Object.keys(aspectRatioList[key])})`;
 
                // if (NOVA.videoElement?.videoWidth < NOVA.videoElement?.videoHeight) {
                aspectRatioBtn.classList.add('ytp-button', SELECTOR_BTN_CLASS_NAME);
@@ -902,7 +902,7 @@ window.nova_plugins.push({
                   cardBtn.textContent = ''; // clear
                   cardBtn.append(createSvgIcon(state));
 
-                  cardBtn.setAttribute('tooltip', `The cards are currently ${state ? 'hidden' : 'showing'}`);
+                  cardBtn.setAttribute('tooltip', `Cards over the video: ${state ? 'hidden' : 'shown'}`);
                }
 
                function createSvgIcon(alt) {
@@ -999,7 +999,7 @@ window.nova_plugins.push({
                // btn <span>
                qualityLabelBtn.id = SELECTOR_QUALITY_TITLE_ID;
                // qualityLabelBtn.title = 'Change quality';
-               // qualityLabelBtn.setAttribute('tooltip', 'Change quality');
+               qualityLabelBtn.setAttribute('tooltip', 'Change the quality');
                qualityLabelBtn.textContent = qualityFormatList[movie_player.getPlaybackQuality()]?.label || '[N/A]';
                // list <ul>
                listQuality.id = SELECTOR_QUALITY_LIST_ID;
@@ -1108,7 +1108,7 @@ window.nova_plugins.push({
                      line-height: normal;
                   }`);
                // clockEl.classList.add('ytp-time-display', SELECTOR_BTN_CLASS_NAME);
-               clockEl.title = 'Now time';
+               clockEl.setAttribute('tooltip', 'The time now');
                // clockEl.setAttribute('tooltip', 'Now time');
                // clockEl.textContent = 'time init';
 
@@ -1157,7 +1157,6 @@ window.nova_plugins.push({
                   }`);
 
                speedSlider.classList.add(SELECTOR_BTN_CLASS_NAME, SELECTOR_RANGE_CLASS_NAME);
-               speedSlider.title = 'Playback Rate';
                speedSlider.type = 'range';
                // speedSlider.type = 'number';
                speedSlider.min = speedSlider.step = +user_settings.rate_step || .1;
@@ -1190,7 +1189,6 @@ window.nova_plugins.push({
                }
 
                function updateTitleForSpeedSlider(rate) {
-                  speedSlider.title = `Speed (${rate})`;
                   speedSlider.setAttribute('tooltip', `Speed (${rate})`);
                }
             }
@@ -1203,7 +1201,7 @@ window.nova_plugins.push({
                   speedBtn = document.createElement('a'),
                   hotkey = user_settings.player_buttons_custom_hotkey_toggle_speed || 'KeyA',
                   defaultRateText = '1x',
-                  genTooltip = () => `Switch to ${NOVA.videoElement.playbackRate}>${speedBtn.textContent} (${hotkey.replace('Key', '')})`;
+                  genTooltip = () => `Speed: switch between 1x and your speed (${hotkey.replace('Key', '')})`;
                // `<svg viewBox="0 0 36 36" height="100%" width="100%">
                //    <g fill="currentColor">
                //       <path d="m 27.526463,13.161756 -1.400912,2.107062 a 9.1116182,9.1116182 0 0 1 -0.250569,8.633258 H 10.089103 A 9.1116182,9.1116182 0 0 1 22.059491,11.202758h24.166553,9.8018471 A 11.389523,11.389523 0 0 0 8.1301049,25.041029 2.2779046,2.2779046 0 0 0 10.089103,26.179981 H 25.863592 A 2.2779046,2.2779046 0 0 0 27.845369,25.041029 11.389523,11.389523 0 0 0 27.537852,13.150367 Zs16.376119,20.95219 a 2.2779046,2.2779046 0 0 0 3.223235,0h6.446471,-9.669705 -9.669706,6.44647 a 2.2779046,2.2779046 0 0 0 0,3.223235 z" />

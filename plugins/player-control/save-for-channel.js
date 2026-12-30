@@ -82,7 +82,8 @@ window.nova_plugins.push({
                   //    btn.style.opacity = .5;
                   // }
                   // btn.style.minWidth = getComputedStyle(container).width || '48px';
-                  btn.title = 'Save channel state';
+                  btn.setAttribute('tooltip', 'Remember the settings for this channel');
+                  btn.setAttribute('aria-label', 'Remember the settings for this channel');
                   // btnPopup.setAttribute('aria-label','');
                   // btn.textContent = `save`;
 

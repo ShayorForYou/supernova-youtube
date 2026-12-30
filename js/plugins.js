@@ -68,6 +68,7 @@ const Plugins = {
       // 'thumbs/sort.js',
       // 'thumbs/sort.js',
 
+      'other/smooth-mode.js',
       'other/scrollbar-hide.js',
       'other/title-time.js',
       'other/channel-trailer-stop.js',

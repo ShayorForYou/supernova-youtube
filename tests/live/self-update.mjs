@@ -22,8 +22,9 @@ function replace(source, from, to) {
 
 const LATEST = "browser.runtime.getURL('/test-release/latest.json')";
 const patched = {
-   'js/libs/update-check.js': replace(replace(text('js/libs/update-check.js'),
-      "manifest.homepage_url.replace('https://github.com/', 'https://api.github.com/repos/') + '/releases/latest'", LATEST),
+   'js/libs/update-check.js': replace(replace(replace(text('js/libs/update-check.js'),
+      '`${API_URL}/${path}`', LATEST),
+      '`${PAGES_URL}/latest.json`', LATEST),
       "manifest.homepage_url + '/releases/latest/download/supernova-youtube.zip'", "browser.runtime.getURL('/test-release/supernova-youtube.zip')"),
    'js/libs/self-update.js': replace(replace(text('js/libs/self-update.js'),
       '`https://api.github.com/repos/${owner}/${repo}/releases/latest`', LATEST),
@@ -38,6 +39,7 @@ function makeExtension(version, next = { version }) {
       ...JSON.parse(text('manifest.json')), name: 'Supernova UPDATE TEST', version,
    }, null, 3));
    files['test-release/latest.json'] = Buffer.from(JSON.stringify({
+      version: next.version, // the file of GitHub Pages, the rest is the answer of the API
       tag_name: 'v' + next.version,
       body: `**New**\n- Something new in ${next.version}\n- One more thing\n\n**Fixed**\n- A bug that was there before`,
       assets: next.zip ? [{ name, digest: 'sha256:' + createHash('sha256').update(next.zip).digest('hex') }] : [],

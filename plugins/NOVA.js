@@ -31,6 +31,7 @@
    - getChapterList
    - strToArray
    - searchFilterHTML
+   - playerHints
    - Draggable: [class]
    - isMusic
    - formatTime.hmsToSec
@@ -561,10 +562,14 @@ const NOVA = {
                height: 14px;
             }
             /* an open menu is over the big play button of a paused video (the controls are under it) */
-            .ytp-chrome-bottom:has(.nova-player-menu-btn:is(:hover, :focus-within) .nova-player-menu:not(:empty)) {
+            .ytp-chrome-bottom:has(.nova-player-menu-btn:is(:hover, :focus-within, .nova-menu-open) .nova-player-menu:not(:empty)) {
                z-index: 70;
             }
-            .nova-player-menu-btn:not(:hover, :focus-within) .nova-player-menu,
+            /* ... and the way to it is over the progress bar */
+            .ytp-chrome-controls:has(.nova-player-menu-btn:is(:hover, :focus-within, .nova-menu-open) .nova-player-menu:not(:empty)) {
+               z-index: ${zIndex};
+            }
+            .nova-player-menu-btn:not(:hover, :focus-within, .nova-menu-open) .nova-player-menu,
             .nova-player-menu:empty {
                display: none;
             }
@@ -642,29 +647,33 @@ const NOVA = {
                border-bottom: 1px solid rgba(255, 255, 255, .12);
             }
             .ytp-big-mode .nova-player-menu { font-size: 16px; min-width: 220px; }
-            .ytp-big-mode .nova-player-menu li { min-height: 44px; }
+            .ytp-big-mode .nova-player-menu li { min-height: 44px; }`);
 
-            /* the hint of a player button */
-            .nova-right-custom-button [tooltip]:hover::before,
-            .nova-right-custom-button[tooltip]:hover::before {
-               content: attr(tooltip);
-               position: absolute;
-               bottom: calc(100% + 12px);
-               left: 50%;
-               transform: translateX(-50%);
-               padding: 6px 10px;
-               background-color: rgba(28, 28, 28, .9);
-               border-radius: 8px;
-               color: #fff;
-               font: 500 12px/1.3 "YouTube Sans", Roboto, Arial, sans-serif;
-               white-space: nowrap;
-               pointer-events: none;
-            }
-            /* not over the open menu */
-            .nova-player-menu-btn:has(.nova-player-menu:not(:empty)) [tooltip]::before,
-            .nova-player-menu-btn:has(.nova-player-menu:not(:empty))[tooltip]::before {
-               display: none;
-            }`);
+         // The mouse may leave the button and the menu for a moment on the way between them.
+         // A click outside closes the menu at once
+         let opened, timer;
+         const
+            close = () => {
+               clearTimeout(timer);
+               timer = 0;
+               opened?.classList.remove('nova-menu-open');
+               opened = null;
+            },
+            closeLater = () => { if (opened && !timer) timer = setTimeout(close, 700); };
+         document.addEventListener('pointerover', ({ target }) => {
+            const button = target.closest?.('.nova-player-menu-btn');
+            if (!button) return closeLater();
+            if (button !== opened) close();
+            clearTimeout(timer);
+            timer = 0;
+            opened = button;
+            opened.classList.add('nova-menu-open');
+         }, { capture: true, passive: true });
+         document.addEventListener('pointerdown', ({ target }) => {
+            if (!opened?.contains(target)) close();
+         }, { capture: true, passive: true });
+         document.documentElement.addEventListener('pointerleave', closeLater);
+         NOVA.playerHints();
       },
 
       /**
@@ -675,6 +684,7 @@ const NOVA = {
       playerButtons() {
          if (this.has_player_buttons) return; // several plugins call it
          this.has_player_buttons = true;
+         NOVA.playerHints();
 
          this.push(
             `.ytp-chrome-controls .ytp-button.nova-right-custom-button:not(.nova-player-menu-btn) {
@@ -1696,6 +1706,91 @@ const NOVA = {
    },
 
    /**
+    * The hint over a button of a plugin in the player, from its attribute "tooltip" (or "title").
+    * One element over the player and not a pseudo-element of the button: YouTube cuts off everything outside of its buttons
+   */
+   playerHints() {
+      if (this.has_player_hints || this.isMobile) return; // several plugins call it
+      this.has_player_hints = true;
+
+      const
+         ID = 'nova-player-hint',
+         BUTTONS = '.nova-right-custom-button, .nova-player-menu-btn, .nova-player-clock, [tooltip]',
+         hint = document.createElement('div');
+
+      let current;
+
+      hint.id = ID;
+      hint.setAttribute('role', 'tooltip');
+
+      this.css.push(
+         `#${ID} {
+            position: absolute;
+            z-index: 80;
+            max-width: min(320px, 80%);
+            box-sizing: border-box;
+            padding: 6px 10px;
+            background-color: rgba(28, 28, 28, .92);
+            border-radius: 8px;
+            color: #fff;
+            font: 500 13px/1.3 "YouTube Sans", Roboto, Arial, sans-serif;
+            text-align: center;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity .12s;
+         }
+         #${ID}.show { opacity: 1; }
+         .ytp-big-mode #${ID} { font-size: 16px; }`);
+
+      const
+         hide = () => {
+            current = null;
+            hint.classList.remove('show');
+         },
+         show = target => {
+            const button = target instanceof Element && target.closest(BUTTONS);
+            if (button && button === current && hint.classList.contains('show')) return;
+
+            const player = button && button.closest('#movie_player');
+            if (!player) return hide();
+
+            // the browser would show its own hint too
+            if (button.title) {
+               button.setAttribute('tooltip', button.title);
+               button.removeAttribute('title');
+            }
+            const text = button.getAttribute('tooltip') || button.querySelector('[tooltip]')?.getAttribute('tooltip');
+            // an open menu tells what the button is for
+            if (!text || [...button.querySelectorAll('.nova-player-menu')].some(menu => menu.childElementCount && menu.offsetHeight)) return hide();
+
+            current = button;
+            hint.textContent = text;
+            if (hint.parentElement !== player) player.append(hint);
+
+            const
+               playerRect = player.getBoundingClientRect(),
+               rect = button.getBoundingClientRect(),
+               half = hint.offsetWidth / 2 + 8,
+               center = rect.left + rect.width / 2 - playerRect.left,
+               top = rect.top - playerRect.top - hint.offsetHeight - 10;
+
+            hint.style.left = Math.max(half, Math.min(playerRect.width - half, center)) - half + 8 + 'px';
+            hint.style.top = (top < 4 ? rect.bottom - playerRect.top + 10 : top) + 'px'; // no place above: below
+            hint.classList.add('show');
+         };
+
+      document.addEventListener('pointerover', evt => evt.pointerType != 'touch' && show(evt.target), { capture: true, passive: true });
+      document.addEventListener('focusin', evt => evt.target.matches?.(':focus-visible') && show(evt.target));
+      document.addEventListener('focusout', hide);
+      // the text changes ("on" / "off"), or a menu opens
+      document.addEventListener('click', () => current && setTimeout(() => {
+         const target = current;
+         hide();
+         if (target?.matches(':hover')) show(target);
+      }, 50));
+   },
+
+   /**
     * Makes an elemenet draggable around the screen.
     * @param {string} el Select an element from the DOM to become draggable
    */
@@ -1781,6 +1876,8 @@ const NOVA = {
 
       dragStart(evt) {
          if (!this.dragging.target?.contains(evt.target)) return;
+         if (evt.button) return; // only the main button of the mouse
+         if (evt.target.closest('.ytp-chrome-bottom, button')) return; // the progress bar, the volume and the buttons work as usual
          // if (!evt.target.querySelector(PINNED_SELECTOR)) return; // Doesn't work
          this.log('dragStart', this.dragging);
 
@@ -1824,32 +1921,36 @@ const NOVA = {
          const dx = targetX - this.dragging.initial.x;
          const dy = targetY - this.dragging.initial.y;
 
-         // Limit viewport
-         if (this.dragging.dragContainer) {
-            const dragContainerHeight = this.dragging.dragContainer.clientHeight || window.innerHeight;
-            const dragContainerWidth = this.dragging.dragContainer.clientWidth || window.innerWidth;
-
-            this.dragging.current.x = Math.min(
-               Math.max(dx, 0 - this.dragging.target.offsetLeft), // max left
-               dragContainerWidth - this.dragging.target.offsetWidth - this.dragging.target.offsetLeft // max right
-            );;
-
-            this.dragging.current.y = Math.min(
-               Math.max(dy, 0 - this.dragging.target.offsetTop), // max top
-               dragContainerHeight - this.dragging.target.offsetHeight - this.dragging.target.offsetTop // max buttom
-            );;
-         }
-         // No limit viewport
-         else {
-            this.dragging.current.x = dx;
-            this.dragging.current.y = dy;
-         }
+         this.dragging.current = this.limitToViewport(dx, dy);
 
          this.dragging.offset.x = this.dragging.current.x;
          this.dragging.offset.y = this.dragging.current.y;
 
          this.moveByCoordinates(this.dragging.current);
          // this.moveByCoordinates({ x: this.dragging.current.x, y: this.dragging.current.y });
+      }
+
+      // the container may be longer than the window (the page): only its visible part counts
+      limitToViewport(x, y) {
+         const
+            { target, dragContainer } = this.dragging,
+            height = Math.min(dragContainer?.clientHeight || Infinity, window.innerHeight),
+            width = Math.min(dragContainer?.clientWidth || Infinity, window.innerWidth);
+
+         return {
+            // "max" is the last: a target bigger than the window keeps its top left corner visible
+            x: Math.max(Math.min(x, width - target.offsetWidth - target.offsetLeft), 0 - target.offsetLeft),
+            y: Math.max(Math.min(y, height - target.offsetHeight - target.offsetTop), 0 - target.offsetTop),
+         };
+      }
+
+      // the window or the target has another size: a dragged target comes back into the view
+      keepInside() {
+         const { target, offset } = this.dragging;
+         if (!target || !(offset.x || offset.y)) return;
+
+         this.dragging.offset = this.limitToViewport(offset.x, offset.y);
+         this.moveByCoordinates(this.dragging.offset);
       }
 
       moveByCoordinates({ x = required(), y = required() }) {
