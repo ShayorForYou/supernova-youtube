@@ -134,7 +134,7 @@ jobs:
         id: deploy
         uses: actions/deploy-pages@v4
 
-  # The last one: if Mozilla does not accept the version, the release on GitHub is there anyway
+  # After the release: if Mozilla does not accept the version, the release on GitHub is there anyway
   firefox:
     if: github.ref_type == 'tag'
     needs: [build, release]
@@ -171,3 +171,16 @@ jobs:
             --amo-metadata=.github/amo-metadata.json \
             --upload-source-code="$RUNNER_TEMP/source.zip" \
             --approval-timeout=0
+
+  # Looks for the signed file 15 and 30 minutes from now. After that the hourly run does
+  signed:
+    needs: firefox
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Start the checks for the signed file
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow run signed-xpi.yml -f after_submission=true
