@@ -11,6 +11,8 @@
 <a href="#install"><img src="https://img.shields.io/badge/Chrome-1A73E8?style=for-the-badge&amp;logo=googlechrome&amp;logoColor=white" height="28" alt="Chrome"></a>
 <a href="#install"><img src="https://img.shields.io/badge/Edge-0B7A75?style=for-the-badge&amp;logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2ZmZiI%2BPHBhdGggZD0iTTIxLjg2IDE3Ljg2cS4xNCAwIC4yNS4xMi4xLjEzLjEuMjV0LS4xMS4zM2wtLjMyLjQ2LS40My41My0uNDQuNXEtLjIxLjI1LS4zOC40MmwtLjIyLjIzcS0uNTguNTMtMS4zNCAxLjA0LS43Ni41MS0xLjYuOTEtLjg2LjQtMS43NC42NHQtMS42Ny4yNHEtLjkgMC0xLjY5LS4yOC0uOC0uMjgtMS40OC0uNzgtLjY4LS41LTEuMjItMS4xNy0uNTMtLjY2LS45Mi0xLjQ0LS4zOC0uNzctLjU4LTEuNi0uMi0uODMtLjItMS42NyAwLTEgLjMyLTEuOTYuMzMtLjk3Ljg3LTEuOC4xNC45NS41NSAxLjc3LjQxLjgyIDEuMDIgMS41LjYuNjggMS4zOCAxLjIxLjc4LjU0IDEuNjQuOS44Ni4zNiAxLjc3LjU2LjkyLjIgMS44LjIgMS4xMiAwIDIuMTgtLjI0IDEuMDYtLjIzIDIuMDYtLjcybC4yLS4xLjItLjA1em0tMTUuNS0xLjI3cTAgMS4xLjI3IDIuMTUuMjcgMS4wNi43OCAyLjAzLjUxLjk2IDEuMjQgMS43Ny43NC44MiAxLjY2IDEuNC0xLjQ3LS4yLTIuOC0uNzQtMS4zMy0uNTUtMi40OC0xLjM3LTEuMTUtLjgzLTIuMDgtMS45LS45Mi0xLjA3LTEuNTgtMi4zM1QuMzYgMTQuOTRRMCAxMy41NCAwIDEyLjA2cTAtLjgxLjMyLTEuNDkuMzEtLjY4LjgzLTEuMjMuNTMtLjU1IDEuMi0uOTYuNjYtLjQgMS4zNS0uNjYuNzQtLjI3IDEuNS0uMzkuNzgtLjEyIDEuNTUtLjEyLjcgMCAxLjQyLjEuNzIuMTIgMS40LjM1LjY4LjIzIDEuMzIuNTcuNjMuMzUgMS4xNi44My0uMzUgMC0uNy4wNy0uMzMuMDctLjY1LjIzdi0uMDJxLS42My4yOC0xLjIuNzQtLjU3LjQ2LTEuMDUgMS4wNC0uNDguNTgtLjg3IDEuMjYtLjM4LjY3LS42NSAxLjM5LS4yNy43MS0uNDIgMS40NC0uMTUuNzItLjE1IDEuMzh6TTExLjk2LjA2cTEuNyAwIDMuMzMuMzkgMS42My4zOCAzLjA3IDEuMTUgMS40My43NyAyLjYyIDEuOTMgMS4xOCAxLjE2IDEuOTggMi43LjQ5Ljk0Ljc2IDEuOTYuMjggMSAuMjggMi4wOCAwIC44OS0uMjMgMS43LS4yNC44LS42OSAxLjQ4LS40NS42OC0xLjEgMS4yMi0uNjQuNTMtMS40NS44OC0uNTQuMjQtMS4xMS4zNi0uNTguMTMtMS4xNi4xMy0uNDIgMC0uOTctLjAzLS41NC0uMDMtMS4xLS4xMi0uNTUtLjEtMS4wNS0uMjgtLjUtLjE5LS44NC0uNS0uMTItLjA5LS4yMy0uMjQtLjEtLjE2LS4xLS4zMyAwLS4xNS4xNi0uMzUuMTYtLjIuMzUtLjUuMi0uMjguMzYtLjY4LjE2LS40LjE2LS45NSAwLTEuMDYtLjQtMS45Ni0uNC0uOTEtMS4wNi0xLjY0LS42Ni0uNzQtMS41Mi0xLjI4LS44Ni0uNTUtMS43OS0uODktLjg0LS4zLTEuNzItLjQ0LS44Ny0uMTQtMS43Ni0uMTQtMS41NSAwLTMuMDYuNDVULjk0IDcuNTVxLjcxLTEuNzQgMS44MS0zLjEzIDEuMS0xLjM4IDIuNTItMi4zNVE2LjY4IDEuMSA4LjM3LjU4cTEuNy0uNTIgMy41OC0uNTJaIi8%2BPC9zdmc%2B" height="28" alt="Edge"></a>
 <a href="#install"><img src="https://img.shields.io/badge/Brave-D9381E?style=for-the-badge&amp;logo=brave&amp;logoColor=white" height="28" alt="Brave"></a>
+<a href="#install"><img src="https://img.shields.io/badge/Opera-B00020?style=for-the-badge&amp;logo=opera&amp;logoColor=white" height="28" alt="Opera"></a>
+<a href="#install"><img src="https://img.shields.io/badge/Yandex-FFCC00?style=for-the-badge&amp;logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iIzMzMyI%2BPHBhdGggZD0iTTMuNSAyaDVMMTIgOS4yIDE1LjUwMCAyaDVMMTQuMjAwIDE0djhIOS44MDB2LTh6Ii8%2BPC9zdmc%2B" height="28" alt="Yandex"></a>
 <a href="#install"><img src="https://img.shields.io/badge/Ladybird-7B4FD6?style=for-the-badge&amp;logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iI2ZmZiI%2BPHBhdGggZD0iTTcgN2E1IDUgMCAwIDEgMTAgMHoiLz48cGF0aCBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0xMS4zIDguNUg1LjJBOSA5IDAgMCAwIDExLjMgMjN6TTguNSAxMWExLjUgMS41IDAgMSAwIC4wMSAwek04LjggMTZhMS41IDEuNSAwIDEgMCAuMDEgMHpNMTIuNyA4LjVoNi4xQTkgOSAwIDAgMSAxMi43IDIzek0xNS41IDExYTEuNSAxLjUgMCAxIDAgLjAxIDB6TTE1LjIgMTZhMS41IDEuNSAwIDEgMCAuMDEgMHoiLz48L3N2Zz4%3D" height="28" alt="Ladybird (experimental)"></a>
 <a href="#install"><img src="https://img.shields.io/badge/Userscript-444444?style=for-the-badge&amp;logo=tampermonkey&amp;logoColor=white" height="28" alt="Userscript for Tampermonkey"></a>
 
@@ -84,16 +86,17 @@ Everything on one page, with search and a note on what each tweak does.
 |---|---|
 | **Firefox** 140+ | [Add it from addons.mozilla.org](https://addons.mozilla.org/firefox/addon/supernova-youtube/) |
 | **Chrome, Edge, Brave** 111+ | [Download the zip](https://github.com/ShayorForYou/supernova-youtube/releases/latest) and follow the steps below |
+| **Opera, Yandex** (up to date) | [Download the zip](https://github.com/ShayorForYou/supernova-youtube/releases/latest) and follow the steps below |
 | **Ladybird** (experimental) | [Download the signed file](https://addons.mozilla.org/firefox/downloads/latest/supernova-youtube/latest.xpi) and follow the steps below |
 | **Tampermonkey** | [Install the userscript](https://github.com/ShayorForYou/supernova-youtube/releases/latest/download/supernova.user.js) |
 
 Then click the spark button at the top of YouTube, turn on what you like, press **Save** and reload the page. Use only one version at a time.
 
 <details>
-<summary><b>Chrome, Edge, Brave: step by step</b></summary>
+<summary><b>Chrome, Edge, Brave, Opera, Yandex: step by step</b></summary>
 
 1. Download `supernova-youtube.zip` from the [latest release](https://github.com/ShayorForYou/supernova-youtube/releases/latest) and unpack it to a folder you will keep.
-2. Open `chrome://extensions` and turn on **Developer mode**.
+2. Open `chrome://extensions` (Opera: `opera://extensions`, Yandex: `browser://extensions`) and turn on **Developer mode**.
 3. Click **Load unpacked** and choose the folder.
 
 To update, click the new version at the top of the settings. The first time, choose the folder from step 1. After that it only takes **Update now**. Your settings are kept.
