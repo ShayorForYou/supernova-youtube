@@ -3,6 +3,7 @@ name: Release
 # Push a tag "v<version from package.json>" to publish:
 #   - a GitHub Release with the extension (zip) and the userscript
 #   - the settings page of the userscript on GitHub Pages
+#   - the version for Firefox on addons.mozilla.org. Mozilla signs it: .github/workflows/signed-xpi.yml adds that file to the release
 # Run manually to publish the settings page only.
 on:
   push:
@@ -61,7 +62,7 @@ jobs:
           cp "dist/supernova-youtube-v$VERSION.zip" release/
           # the same file under a name without version: for the link ".../releases/latest/download/supernova-youtube.zip"
           cp "dist/supernova-youtube-v$VERSION.zip" release/supernova-youtube.zip
-          cp "dist/supernova-youtube-firefox-v$VERSION.zip" release/
+          # not the zip for Firefox: Firefox installs only the signed file (.github/workflows/signed-xpi.yml)
           cp dist/supernova.user.js dist/supernova.meta.js release/
 
       # The update button of the extension downloads the zip from GitHub Pages (js/libs/self-update.js).
@@ -86,6 +87,13 @@ jobs:
         with:
           name: release
           path: release/
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v5
+        if: github.ref_type == 'tag'
+        with:
+          name: firefox
+          path: dist/firefox/
           if-no-files-found: error
 
       - uses: actions/upload-pages-artifact@v4
@@ -125,3 +133,41 @@ jobs:
       - name: Publish the settings page of the userscript
         id: deploy
         uses: actions/deploy-pages@v4
+
+  # The last one: if Mozilla does not accept the version, the release on GitHub is there anyway
+  firefox:
+    if: github.ref_type == 'tag'
+    needs: [build, release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: firefox
+          path: firefox
+
+      - name: Install the tool of Mozilla
+        run: npm install --prefix "$RUNNER_TEMP/web-ext" --ignore-scripts --no-audit --no-fund web-ext@10.10.0
+
+      # Mozilla asks for the source code, because the build removes the comments.
+      # The approval is not waited for: it may take minutes or days
+      - name: Send the version to addons.mozilla.org
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+        run: |
+          git archive --format=zip --output="$RUNNER_TEMP/source.zip" HEAD
+          "$RUNNER_TEMP/web-ext/node_modules/.bin/web-ext" sign \
+            --no-input --no-config-discovery \
+            --channel=listed \
+            --source-dir=firefox \
+            --artifacts-dir="$RUNNER_TEMP/signed" \
+            --amo-metadata=.github/amo-metadata.json \
+            --upload-source-code="$RUNNER_TEMP/source.zip" \
+            --approval-timeout=0

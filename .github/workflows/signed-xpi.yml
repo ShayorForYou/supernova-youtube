@@ -1,0 +1,49 @@
+name: Signed XPI
+
+# Adds the file for Firefox that Mozilla has signed to the last release, as soon as Mozilla approves the version.
+# Nothing to do: ends in some seconds. Can be run manually
+on:
+  schedule:
+    - cron: '17 */2 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: signed-xpi
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Attach the signed file
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ADDON: supernova-youtube@shayorforyou
+        run: |
+          TAG=$(gh release view --json tagName --jq .tagName)
+          VERSION=${TAG#v}
+          FILE="supernova-youtube-firefox-v$VERSION.signed.xpi"
+          if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qxF "$FILE"; then
+            echo "$FILE is already in the release"
+            exit 0
+          fi
+
+          # without a key only the approved versions are listed
+          curl -sSf --retry 3 "https://addons.mozilla.org/api/v5/addons/addon/$ADDON/versions/" > versions.json
+          jq -r --arg version "$VERSION" \
+            '.results[] | select(.version == $version and .file.status == "public") | "\(.file.url) \(.file.hash)"' versions.json > found.txt
+          if [ ! -s found.txt ]; then
+            echo "$VERSION is not approved by Mozilla yet"
+            exit 0
+          fi
+
+          read -r URL HASH < found.txt
+          curl -sSfL --retry 3 "$URL" -o "$FILE"
+          echo "${HASH#sha256:}  $FILE" | sha256sum --check
+          unzip -l "$FILE" META-INF/mozilla.rsa > /dev/null
+          gh release upload "$TAG" "$FILE"

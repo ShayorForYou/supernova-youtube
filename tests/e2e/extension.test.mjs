@@ -640,6 +640,39 @@ test('"Watch together" is hidden on the home page only, and other sections stay'
    assert.deepEqual(await check(), { normal: { ...all, stations: false }, unhidden: all });
 });
 
+test('Playables are hidden on the home page only, and other sections stay', async () => {
+   const check = async () => {
+      const page = await browser.context.newPage();
+      const log = watchPage(page);
+      await page.goto('https://www.youtube.com/');
+      await page.waitForFunction(() => window.nova_plugins?.find(plugin => plugin.id == 'thumbs-hide')?.was_init);
+      const visible = await page.evaluate(() => {
+         const
+            game = '<ytd-rich-item-renderer><ytd-mini-game-card-view-model>game</ytd-mini-game-card-view-model></ytd-rich-item-renderer>',
+            video = '<ytd-rich-item-renderer><yt-lockup-view-model><a href="/watch?v=playables">video</a></yt-lockup-view-model></ytd-rich-item-renderer>',
+            section = (id, content) => `<ytd-rich-section-renderer id="${id}"><div id="content"><ytd-rich-shelf-renderer>${content}</ytd-rich-shelf-renderer></div></ytd-rich-section-renderer>`;
+         document.querySelector('ytd-page-manager').innerHTML =
+            `<ytd-browse page-subtype="home">${section('games', game + game)}${section('link', '<a href="/playables">All</a>')}${section('videos', video)}<div id="grid">${video}</div></ytd-browse>`
+            + `<ytd-browse page-subtype="playables"><div id="page">${game}</div></ytd-browse>`;
+         const state = () => Object.fromEntries(['games', 'link', 'videos', 'grid', 'page']
+            .map(id => [id, document.getElementById(id).getClientRects().length > 0 && document.getElementById(id).innerText.trim() != '']));
+         const normal = state();
+         document.body.classList.add('nova-thumbs-unhide'); // the button that shows the hidden
+         return { normal, unhidden: state() };
+      });
+      assert.deepEqual(log.errors.filter(({ text }) => /UNCAUGHT|PLUGIN/.test(text)), []);
+      await page.close();
+      return visible;
+   };
+   const all = { games: true, link: true, videos: true, grid: true, page: true };
+
+   await browser.setSettings({ 'thumbs-hide': true, thumbs_hide_shorts: false });
+   assert.deepEqual(await check(), { normal: all, unhidden: all });
+
+   await browser.setSettings({ 'thumbs-hide': true, thumbs_hide_shorts: false, thumbs_hide_playables: 'on' });
+   assert.deepEqual(await check(), { normal: { ...all, games: false, link: false }, unhidden: all });
+});
+
 // The parts of the watch page the playlist plugins work with
 function addPlaylist(page) {
    return page.evaluate(() => {
@@ -1002,6 +1035,122 @@ test('Pinned player: a seek shows only the float bar', async () => {
       return out;
    });
    assert.deepEqual(result, { paused: ['hidden', '1'], seek: ['visible', '0'], live: ['hidden', '1'] });
+   await page.close();
+});
+
+test('Pinned player: end cards and other overlays are hidden only while pinned', async () => {
+   await browser.setSettings({ 'player-pin-scroll': true, player_float_scroll_size_ratio: 2.5, player_float_scroll_position: 'top-right' });
+   const page = await browser.context.newPage();
+   await page.goto('https://www.youtube.com/watch?v=test');
+   await addPlayer(page);
+   await page.evaluate(() => {
+      const player = document.getElementById('movie_player');
+      const add = className => player.insertAdjacentHTML('beforeend', `<div data-overlay="${className}" class="${className}"></div>`);
+      ['ytp-ce-element ytp-ce-video', 'html5-endscreen ytp-player-content videowall-endscreen', 'ytp-cards-teaser', 'iv-branding', 'ytp-paid-content-overlay', 'ytp-suggested-action']
+         .forEach(className => add(className));
+      add('ytp-autonav-endscreen-countdown-overlay');
+      add('ytp-ad-skip-button');
+      // the plugin pins the player when its usual place is scrolled out of the window
+      const video = player.querySelector('video');
+      Object.defineProperty(video, 'videoWidth', { value: 1280 });
+      Object.defineProperty(video, 'videoHeight', { value: 720 });
+      video.dispatchEvent(new Event('play')); // the core remembers the video by its events
+      if (!document.getElementById('ytd-player')) {
+         const place = document.createElement('div');
+         place.id = 'ytd-player';
+         place.style.cssText = 'height: 400px; width: 600px';
+         player.before(place);
+         place.append(player);
+      }
+      document.body.insertAdjacentHTML('beforeend', '<div style="height: 5000px"></div>');
+   });
+   const shown = () => page.evaluate(() => [...document.querySelectorAll('[data-overlay]')]
+      .filter(el => getComputedStyle(el).display != 'none').map(el => el.dataset.overlay));
+   assert.equal((await shown()).length, 8);
+
+   await page.evaluate(() => window.scrollTo(0, 3000));
+   await page.waitForSelector('#movie_player.nova-player-pin .nova-player-pin-unpin-btn', { state: 'attached', timeout: 5000 });
+   assert.deepEqual(await shown(), ['ytp-autonav-endscreen-countdown-overlay', 'ytp-ad-skip-button']);
+
+   await page.evaluate(() => window.scrollTo(0, 0));
+   await page.waitForSelector('#movie_player:not(.nova-player-pin)', { state: 'attached' });
+   assert.equal((await shown()).length, 8);
+   await page.close();
+});
+
+for (const [name, settings, color] of [
+   ['the subtitles of YouTube', {}, 'white'],
+   ['"Custom subtitle" in its own style', { subtitle: true, subtitle_langs: ['en'], subtitle_color: '#00ff00' }, 'green'],
+]) test(`Popup player: a copy of the video with ${name} replaces it, and follows it`, async () => {
+   const handler = route => route.fulfill({ json: { events: [{ tStartMs: 0, dDurationMs: 50_000, segs: [{ utf8: 'MMMMMM' }] }] } });
+   await browser.context.route('https://www.youtube.com/api/timedtext**', handler);
+   await browser.setSettings({ 'player-pip-subtitles': true, ...settings });
+   const page = await browser.context.newPage();
+   await page.goto('https://www.youtube.com/watch?v=test');
+   await page.waitForFunction(() => window.nova_plugins?.find(plugin => plugin.id == 'player-pip-subtitles')?.was_init);
+   await addPlayer(page);
+   await page.evaluate(async () => {
+      const canvas = document.createElement('canvas');
+      Object.assign(canvas, { width: 640, height: 360 });
+      const ctx = canvas.getContext('2d');
+      let count = 0;
+      setInterval(() => { // blue, never the white of the text
+         ctx.fillStyle = count++ % 2 ? '#0000ff' : '#0000f0';
+         ctx.fillRect(0, 0, 640, 360);
+      }, 40);
+      const video = window.player = document.querySelector('#movie_player video');
+      video.muted = true;
+      video.srcObject = canvas.captureStream();
+      window.subtitles = true;
+      window.movie_player.isSubtitlesOn = () => window.subtitles;
+      await video.play();
+      document.addEventListener('keydown', () => video.requestPictureInPicture(), { once: true });
+   });
+   const inPopup = name => page.waitForFunction(name => {
+      const popup = document.pictureInPictureElement;
+      return name == (!popup ? 'nothing' : popup === window.player ? 'video' : 'copy');
+   }, name, { timeout: 5000 });
+   const hasText = isExpected => page.waitForFunction(([isExpected, color]) => {
+      const ctx = Object.assign(document.createElement('canvas'), { width: 640, height: 360 }).getContext('2d');
+      ctx.drawImage(document.pictureInPictureElement, 0, 0, 640, 360);
+      const { data } = ctx.getImageData(0, 180, 640, 180);
+      const isText = { white: (r, g) => r > 200 && g > 200, green: (r, g) => r < 80 && g > 200 }[color];
+      let count = 0;
+      for (let i = 0; i < data.length; i += 4) if (isText(data[i], data[i + 1])) count++;
+      return isExpected == count > 50;
+   }, [isExpected, color], { timeout: 5000 });
+
+   await page.keyboard.press('F9');
+   await inPopup('video'); // no subtitles yet: nothing to copy for
+
+   await page.evaluate(() => new Promise(resolve => {
+      const request = new XMLHttpRequest();
+      request.open('GET', '/api/timedtext?v=test&lang=en&fmt=json3', true);
+      request.onloadend = resolve;
+      request.send();
+   }));
+   await inPopup('copy');
+   await hasText(true);
+   const isCovered = () => page.evaluate(() => getComputedStyle(window.movie_player, '::before').content != 'none');
+   assert.equal(await isCovered(), true, 'the picture is only in the popup');
+
+   // the buttons of the popup work with the copy
+   await page.evaluate(() => document.pictureInPictureElement.pause());
+   await page.waitForFunction(() => window.player.paused, null, { timeout: 5000 });
+   await page.evaluate(() => document.pictureInPictureElement.play());
+   await page.waitForFunction(() => !window.player.paused, null, { timeout: 5000 });
+
+   await page.evaluate(() => {
+      window.subtitles = false;
+      document.querySelector('.ytp-subtitles-button').setAttribute('aria-pressed', 'false'); // as the player does
+   });
+   await hasText(false);
+
+   await page.evaluate(() => document.exitPictureInPicture());
+   await inPopup('nothing');
+   await page.waitForFunction(() => document.querySelectorAll('video').length == 1, null, { timeout: 5000 });
+   assert.equal(await isCovered(), false);
+   await browser.context.unroute('https://www.youtube.com/api/timedtext**', handler);
    await page.close();
 });
 

@@ -323,8 +323,32 @@ window.nova_plugins.push({
                left: 0 !important;
                top: 0 !important;
             }
+            /* the suggestions of the end screen are hidden: the last frame stays instead of an empty box */
             ${PINNED_SELECTOR}.ended-mode video {
-               visibility: hidden;
+               visibility: visible;
+            }`);
+
+         // No room for them in the small player: they cover the video.
+         // The countdown to the next video stays, it has the "Cancel" button
+         NOVA.css.push(
+            `${PINNED_SELECTOR} [class^="ytp-ce-"], /* end cards */
+            ${PINNED_SELECTOR} .html5-endscreen,
+            ${PINNED_SELECTOR} .ytp-fullscreen-grid,
+            ${PINNED_SELECTOR} .ytp-pause-overlay,
+            ${PINNED_SELECTOR} .ytp-cards-teaser,
+            ${PINNED_SELECTOR} .ytp-cards-button,
+            ${PINNED_SELECTOR} .iv-branding, /* icon of the channel */
+            ${PINNED_SELECTOR} .iv-drawer, /* list of the info cards */
+            ${PINNED_SELECTOR} .ytp-paid-content-overlay,
+            ${PINNED_SELECTOR} .ytp-info-panel-preview,
+            ${PINNED_SELECTOR} .ytp-suggested-action,
+            ${PINNED_SELECTOR} .ytp-featured-product,
+            ${PINNED_SELECTOR} .ytp-autonav-endscreen-upnext-thumbnail { /* it pushed the "Cancel" button out of the player */
+               display: none !important;
+            }
+            /* its text is not readable over the last frame */
+            ${PINNED_SELECTOR} .ytp-autonav-endscreen-countdown-overlay {
+               background-color: #000;
             }`);
       }
 

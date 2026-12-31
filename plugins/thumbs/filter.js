@@ -5,7 +5,7 @@
 window.nova_plugins.push({
    id: 'thumbs-hide',
    title: 'Hide Shorts, streams and watched videos',
-   desc: "On the home page, in search, subscriptions and under a video: Shorts, the \"Watch together\" section, live streams, premieres, mixes, watched or too short videos",
+   desc: "On the home page, in search, subscriptions and under a video: Shorts, the \"Watch together\" and Playables sections, live streams, premieres, mixes, watched or too short videos",
    // 'title:zh': '缩略图过滤',
    // 'title:ja': 'サムネイルのフィルタリング',
    // 'title:ko': '썸네일 필터링',
@@ -178,6 +178,15 @@ window.nova_plugins.push({
       if (user_settings.thumbs_hide_watch_together) {
          NOVA.css.push(
             `body:not(.nova-thumbs-unhide) ytd-browse[page-subtype="home"] ytd-rich-section-renderer:has(ytd-rich-item-renderer:first-child yt-collections-stack .ytBadgeShapeThumbnailLive) {
+               display: none !important;
+            }`);
+      }
+
+      // Home: Playables (games). The section is found by its cards or by its link, the title is translated.
+      // The page of Playables, search and channels keep them
+      if (user_settings.thumbs_hide_playables) {
+         NOVA.css.push(
+            `body:not(.nova-thumbs-unhide) ytd-browse[page-subtype="home"] :is(ytd-rich-section-renderer, ytd-rich-item-renderer):has(ytd-mini-game-card-view-model, a[href^="/playables"]) {
                display: none !important;
             }`);
       }
@@ -461,6 +470,14 @@ window.nova_plugins.push({
          type: 'checkbox',
          title: 'The section with music stations that play for everyone at once',
          'title:pl': 'Sekcja ze stacjami muzycznymi, które grają dla wszystkich naraz',
+      },
+      thumbs_hide_playables: {
+         _tagName: 'input',
+         label: 'Hide Playables on the home page',
+         'label:pl': 'Ukryj gry (Playables) na stronie głównej',
+         type: 'checkbox',
+         title: 'The section with games that run on YouTube',
+         'title:pl': 'Sekcja z grami, które działają w YouTube',
       },
       thumbs_hide_min_duration: {
          _tagName: 'input',

@@ -121,8 +121,9 @@ window.nova_plugins.push({
                container.prepend(pipBtn);
 
                // update icon
-               NOVA.videoElement?.addEventListener('enterpictureinpicture', () => pipBtn.innerHTML = createSvgIcon('pip_enabled'));
-               NOVA.videoElement?.addEventListener('leavepictureinpicture', () => pipBtn.innerHTML = createSvgIcon());
+               // "document": the plugin [player-pip-subtitles] shows another video in the popup
+               ['enterpictureinpicture', 'leavepictureinpicture'].forEach(name => document.addEventListener(name,
+                  () => pipBtn.innerHTML = createSvgIcon(Boolean(document.pictureInPictureElement))));
                // fix - This document requires 'TrustedHTML' assignment.
                // NOVA.videoElement?.addEventListener('enterpictureinpicture', () => {
                //    pipBtn.textContent = '';

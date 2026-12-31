@@ -1,4 +1,4 @@
-/* global chrome, document, window, UpdateCheck -- used in functions that run in the browser */
+/* global chrome, document, window, UpdateCheck, SelfUpdate -- used in functions that run in the browser */
 // The update from the settings page: a copy of the built extension replaces its own files and restarts.
 // The window with folders cannot be opened in a test: a stand-in writes to the disk. GitHub is replaced too.
 import assert from 'node:assert/strict';
@@ -93,6 +93,23 @@ test('the build for Firefox does not have the self-update', async () => {
    assert.ok(!existsSync(path.join(dist, 'firefox', file)));
    assert.ok((await readFile(path.join(dist, 'extension', page), 'utf8')).includes(file));
    assert.ok(!(await readFile(path.join(dist, 'firefox', page), 'utf8')).includes(file));
+});
+
+test('without the self-update (Ladybird) the settings work, and a new version opens the page of the release', async () => {
+   const page = await browser.context.newPage(), errors = [];
+   page.on('pageerror', err => errors.push(err.message));
+   await page.route('**/js/libs/self-update.js', route => route.fulfill({ contentType: 'text/javascript', body: '' }));
+   await page.addInitScript(() => window.open = url => window.opened = url);
+   latest = NEXT;
+   await page.goto(browser.optionsUrl.replace('tab-plugins', 'tab-other'));
+   await page.waitForSelector('body:not(.preload)');
+   assert.equal(await page.evaluate(() => typeof SelfUpdate), 'undefined');
+   const button = page.locator('#updates_btn');
+   if (await button.textContent() == 'Check for updates') await button.click();
+   await button.filter({ hasText: 'Update to ' + NEXT }).click();
+   assert.equal(await page.evaluate(() => window.opened), 'https://github.com/ShayorForYou/supernova-youtube/releases/latest');
+   assert.deepEqual(errors, []);
+   await page.close();
 });
 
 test('"Check for updates" in the settings works when the reminder is turned off', async () => {

@@ -8,16 +8,13 @@ window.nova_plugins ||= []; // the extension creates it before (see js/optionsBi
 
 // "What's new" of the settings page. Before a release with changes: another id and other lists. Empty lists show nothing
 const NEWS = {
-   id: 'smooth-mode',
+   id: 'popup-subtitles',
    added: {
-      'smooth-mode': 'Smoother scrolling on pages with many comments',
+      'player-pip-subtitles': 'Shows subtitles in the picture-in-picture popup (Chrome, Edge and Brave)',
    },
    changed: {
-      'auto-buffer': 'Loads minutes ahead or to the end, also while paused. The video does not jump',
-      'subtitle': 'New look, easier to drag, text size buttons, search in the whole text',
-      'player-float-progress-bar': 'Shows all SponsorBlock segments. Only one progress bar is visible during a seek',
-      'player-pin-scroll': 'The progress bar can be dragged, and the size follows the video and the window',
-      'player-quick-buttons': 'The buttons show what they do when you point at them',
+      'thumbs-hide': 'Can hide Playables on the home page',
+      'player-pin-scroll': 'No end cards and other overlays on the floating player',
    },
 };
 

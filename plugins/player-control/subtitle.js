@@ -119,56 +119,12 @@ window.nova_plugins.push({
       }
 
       function setSubtitles(events, address) {
-         lines = parse(events || []);
+         lines = NOVA.parseSubtitles(events || []);
          isRolling = Boolean(events?.some(event => event.aAppend));
          loadedUrl = address || loadedUrl;
          loadedFor = lines.length ? getVideoId() : null;
          activeIdx = undefined;
          if (ui) showSubtitles();
-      }
-
-      // Codes of subtitle files (SRT, WebVTT, ASS) that the author uploaded as a part of the text:
-      // "<b>text</b>" - https://youtu.be/qMepRe7YbeM. Only the known ones: "<laughs>", "<3" and "a < b" are text
-      function removeMarkup(text) {
-         const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', lrm: '', rlm: '' };
-         return text
-            .replace(/<\s*br\s*\/?\s*>/gi, '\n')
-            // the translation of YouTube adds spaces: "</ b>"
-            .replace(/<\s*\/?\s*(?:b|i|u|s|em|strong|strike|font|span|small|big|p|div|c|v|ruby|rt|rp|lang)\s*\/?\s*>/gi, '')
-            .replace(/<\s*(?:b|i|u|s|em|strong|font|span|p|div)\s+[\w-]+\s*=[^<>]*>/gi, '') // <font color="red">
-            .replace(/<(?:[biucv]|ruby|rt|lang)\.[\w.-]+(?:\s[^<>]*)?>|<v\s[^<>]+>|<lang\s[\w-]+>|<(?:\d+:)?\d\d:\d\d\.\d{3}>/g, '') // WebVTT
-            .replace(/\{\\[^{}]*\}/g, '') // ASS: {\an8}
-            // after the tags, once: a tag written as "&lt;b&gt;" is text
-            .replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|(amp|lt|gt|quot|apos|nbsp|lrm|rlm));/gi, (code, dec, hex, name) => {
-               if (name) return ENTITIES[name.toLowerCase()];
-               const char = dec ? +dec : parseInt(hex, 16);
-               return char && char <= 0x10FFFF ? String.fromCodePoint(char) : code;
-            });
-      }
-
-      function parse(events) {
-         const result = [];
-         for (const { segs, tStartMs, dDurationMs } of events) {
-            const text = removeMarkup((segs || []).map(seg => seg.utf8 || '').join(''))
-               .replace(/[\u034f\u200B-\u200D\uFEFF\u200E\u200F]/g, '') // invisible characters
-               .replace(/[^\S\n]+/g, ' ')
-               .split('\n').map(row => row.trim()).filter(Boolean).join('\n');
-            if (!text || !dDurationMs) continue;
-
-            const
-               start = tStartMs / 1000,
-               previous = result.at(-1);
-            // two texts at the same time: one under the other
-            if (previous && previous.start === start) {
-               previous.text += '\n' + text;
-               previous.end = Math.max(previous.end, start + dDurationMs / 1000);
-               continue;
-            }
-            // https://youtu.be/X0ylty8OBbY?t=12, https://youtu.be/9EvbqxBUG_c?t=59
-            if (previous && previous.end > start) previous.end = start;
-            result.push({ start, end: start + dDurationMs / 1000, text });
-         }
-         return result;
       }
 
       // ---------- on the screen ----------

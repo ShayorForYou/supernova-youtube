@@ -242,9 +242,11 @@ window.addEventListener('load', () => {
          link = chip.querySelector('a'),
          text = link.querySelector('span');
       const
+         // the build for Firefox, which Ladybird uses, does not have js/libs/self-update.js
+         { isSupported, isOffInBrave } = typeof SelfUpdate == 'undefined' ? {} : SelfUpdate,
          // without it the new version is downloaded by hand
-         startUpdate = SelfUpdate.isSupported ? initSelfUpdate()
-            : SelfUpdate.isOffInBrave ? initBraveHint()
+         startUpdate = isSupported ? initSelfUpdate()
+            : isOffInBrave ? initBraveHint()
                : () => window.open(UpdateCheck.releaseUrl),
          showInCard = initUpdatesCard(startUpdate);
       let version;
@@ -260,7 +262,7 @@ window.addEventListener('load', () => {
          UpdateCheck.latest().then(showInCard);
       });
 
-      if (SelfUpdate.isSupported || SelfUpdate.isOffInBrave) {
+      if (isSupported || isOffInBrave) {
          link.addEventListener('click', evt => {
             evt.preventDefault();
             startUpdate(version);

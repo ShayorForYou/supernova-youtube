@@ -26,6 +26,7 @@ const PAGE_SCRIPTS = {
       "auto-buffer": "plugins/player/auto-buffer.js",
       "player-resize-ratio": "plugins/player/resize-ratio.js",
       "player-pin-scroll": "plugins/player/pin.js",
+      "player-pip-subtitles": "plugins/player/pip-subtitles.js",
       "disable-player-sleep-mode": "plugins/player/no-sleep.js",
       "video-unblock-region": "plugins/player/unblock-region.js",
       "video-unblock-warn-content": "plugins/player/unblock-warn-content.js",

@@ -18,8 +18,10 @@ const UpdateCheck = (() => {
       PAGES_URL = `https://${OWNER.toLowerCase()}.github.io/${REPO}`,
       FETCH_OPTIONS = { credentials: 'omit', referrerPolicy: 'no-referrer' },
       TIMEOUT = 15 * 1000,
-      // a store adds "update_url" to the manifest. In Firefox an add-on is installed only from its store
-      isManualInstall = !manifest.update_url && !browser.runtime.getURL('').startsWith('moz-extension:');
+      // a store adds "update_url" to the manifest. In Firefox an add-on is installed only from its store.
+      // Ladybird runs the build for Firefox, but installs it from a file and does not update it
+      isManualInstall = !manifest.update_url
+         && (!browser.runtime.getURL('').startsWith('moz-extension:') || navigator.userAgent.includes('Ladybird'));
 
    const load = async () => (await browser.storage.local.get(STORE_KEY))[STORE_KEY] || {};
    const save = async changes => browser.storage.local.set({ [STORE_KEY]: { ...await load(), ...changes } });

@@ -19,6 +19,7 @@ const Plugins = {
       'player/auto-buffer.js',
       'player/resize-ratio.js',
       'player/pin.js',
+      'player/pip-subtitles.js',
       'player/no-sleep.js',
       'player/unblock-region.js',
       'player/unblock-warn-content.js',
